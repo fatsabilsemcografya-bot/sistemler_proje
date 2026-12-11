@@ -7,19 +7,23 @@ const PALETTES = [
 	["391747","c6669e","a94e89"], ["801438","ff9461","dc5355"],
 	["6c2042","ffac7f","d96469"], ["3f1d57","ed81a2","b65586"]
 ]
-# Each entry is [distance, free lane]. Zero marks a full-width hurdle.
+# [distance, opening] with jumps, left/right openings or a moving centre wall.
+const MOVING := 2
 const TRACKS = [
-	[[10,0],[21,1],[32,0]],
-	[[9,-1],[18,0],[27,1],[36,0]],
-	[[10,0],[19,1],[28,-1],[37,0],[46,0]],
-	[[9,-1],[17,0],[25,1],[34,0],[42,-1],[50,0]],
-	[[10,0],[18,1],[26,0],[34,-1],[42,1],[50,0],[58,0]],
-	[[9,-1],[17,1],[25,0],[33,-1],[41,0],[49,1],[57,-1],[65,0]]
+	[[14,0],[28,1],[42,0],[56,-1],[70,1],[84,0]],
+	[[14,-1],[27,0],[42,1],[56,MOVING],[70,0],[85,-1],[98,0]],
+	[[14,0],[28,1],[41,-1],[56,0],[70,MOVING],[83,1],[98,0],[112,MOVING]],
+	[[14,-1],[28,0],[42,MOVING],[55,1],[70,-1],[83,0],[98,MOVING],[112,-1],[126,0]],
+	[[14,0],[28,MOVING],[41,0],[56,-1],[69,1],[84,MOVING],[98,0],[112,1],[126,MOVING],[140,0]],
+	[[14,-1],[27,1],[42,MOVING],[55,0],[70,-1],[84,0],[97,MOVING],[112,1],[125,-1],[140,MOVING],[154,0]]
 ]
+const ENCOUNTERS = [1,1,1,2,2,2]
+var stops: Array[float] = []
+var moving_walls: Array[AnimatableBody3D] = []
 var art := Parts.new()
 var stage: int
 var finish: float
-var barriers: Array[Node3D] = []
+var barriers: Array[PhysicsBody3D] = []
 var pickups: Array[Node3D] = []
 var door: StaticBody3D
 var halo: MeshInstance3D
@@ -36,7 +40,8 @@ func build(index: int):
 	stage = index
 	rng.seed = stage + 577
 	var track = TRACKS[stage]
-	finish = track.back()[0] + 12.0
+	finish = track.back()[0] + 14.0
+	plan_encounters(track)
 	lighting()
 	surface(true)
 	surface(false)
@@ -46,12 +51,31 @@ func build(index: int):
 	for spec in track:
 		barrier(spec[0], spec[1])
 		if spec[1] == 0:
-			pickup(point(0,2.17,spec[0]))
+			pickup(point(0,2.30,spec[0]))
+		elif spec[1] == MOVING:
+			for side in [-1,1]:
+				pickup(point(side*2.92,0.94,spec[0]-1.5))
 		else:
-			pickup(point(2.54*spec[1],0.94,spec[0]-1.0))
+			pickup(point(2.79*spec[1],0.94,spec[0]-1.0))
 	pickup(point(0,0.89,4))
 	pickup(point(0,0.89,finish-6))
 	gate()
+
+func plan_encounters(track: Array):
+	# Pick midpoints of open stretches, keeping a full obstacle between stops.
+	var gaps := [randi_range(1,track.size()-3)]
+	if ENCOUNTERS[stage] == 2:
+		var split := track.size()/2
+		gaps = [randi_range(1,split-2), randi_range(split,track.size()-3)]
+	for gap in gaps:
+		stops.append((track[gap][0]+track[gap+1][0])*0.5)
+
+func move_walls(time: float, distance: float):
+	for wall in moving_walls:
+		var d := -wall.position.z
+		# Do not squeeze the player against the edge while crossing the opening.
+		if absf(d-distance)>0.79:
+			wall.position.x = center(d)+1.68*sin(time*(1.55+stage*0.12)+d)
 
 func lighting():
 	var world := WorldEnvironment.new()
@@ -153,8 +177,15 @@ func scenery():
 	if stage == 3:
 		art.block(self,Vector3(0,-0.13,-finish/2),Vector3(24,0.12,finish+18),"ffaf1d")
 
-func solid(parent: Node3D, at: Vector3, dimensions: Vector3) -> StaticBody3D:
-	var body := StaticBody3D.new()
+func solid(parent: Node3D, at: Vector3, dimensions: Vector3, moving := false) -> PhysicsBody3D:
+	var body: PhysicsBody3D
+	if moving:
+		var wall := AnimatableBody3D.new()
+		wall.sync_to_physics = false
+		moving_walls.append(wall)
+		body = wall
+	else:
+		body = StaticBody3D.new()
 	body.position = at
 	parent.add_child(body)
 	var box := BoxShape3D.new()
@@ -166,28 +197,39 @@ func solid(parent: Node3D, at: Vector3, dimensions: Vector3) -> StaticBody3D:
 
 func barrier(distance: int, lane: int):
 	var jump := lane == 0
-	var width := 8.5 if jump else 4.86
-	var h := 0.89 if jump else 3.12
-	var obstacle := solid(self,point(-lane*1.74,h/2,distance),Vector3(width,h,0.84))
+	var moving := lane == MOVING
+	var width := 8.5 if jump else 5.05+stage*0.16
+	var h := 1.0+stage*0.064 if jump else 3.12
+	if moving:
+		width = 3.82
+	var x := 0.0 if moving else -lane*(HALF_WIDTH-width/2)
+	var obstacle := solid(self,point(x,h/2,distance),Vector3(width,h,0.84),moving)
 	barriers.append(obstacle)
 	var paint := "ff8c26" if jump else "087ab1"
+	var trim := "+ffdf61" if jump else "+46f6f8"
+	if moving:
+		paint = "8333cf"
+		trim = "+ffc7ff"
 	for side in [-1,1]:
 		var edge := Vector3(side*(width/2-0.115),0,0)
 		art.disk(obstacle,edge,Vector3(0.33,h+0.06,1.04),"113450")
 		for y in [-1,1]:
-			art.disk(obstacle,edge+Vector3(0,y*h*0.36,0),Vector3(0.35,0.088,1.07),"+fff19d" if jump else "+71fcff")
+			art.disk(obstacle,edge+Vector3(0,y*h*0.36,0),Vector3(0.35,0.088,1.07),trim)
 	if not jump:
 		for y in [-1,1]:
-			for i in range(-4,5):
-				var band := art.block(obstacle,Vector3(i*0.46,y*1.19,0.462),Vector3(0.17,0.32,0.05),"+52d8ec")
-				band.rotation.z = -lane*0.52
+			for i in range(-3,4):
+				var band := art.block(obstacle,Vector3(i*0.46,y*1.19,0.462),Vector3(0.17,0.32,0.05),trim)
+				band.rotation.z = -0.52 if moving else -lane*0.52
 	art.block(obstacle,Vector3.ZERO,Vector3(width,h,0.82),"142c46")
 	art.block(obstacle,Vector3(0,0,0.05),Vector3(width-0.14,h-0.12,0.8),paint)
-	art.block(obstacle,Vector3(0,h*0.5-0.03,0),Vector3(width,0.06,0.86),"+ffdf61" if jump else "+46f6f8")
+	art.block(obstacle,Vector3(0,h*0.5-0.03,0),Vector3(width,0.06,0.86),trim)
 	for i in [-1,0,1]:
+		if moving and i == 0:
+			art.block(obstacle,Vector3(0,0,0.48),Vector3(2.3,0.13,0.04),trim)
+			continue
 		var arrow := Node3D.new()
 		arrow.position = Vector3(i*width*0.3,0,0.48)
-		arrow.rotation.z = -lane*PI/2
+		arrow.rotation.z = -(i if moving else lane)*PI/2
 		obstacle.add_child(arrow)
 		for sign_x in [-1,1]:
 			var mark := art.block(arrow,Vector3(sign_x*0.18,0,0),Vector3(0.55,0.15,0.04),"+fff8d4")

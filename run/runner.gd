@@ -1,10 +1,12 @@
 extends Node3D
+signal encounter
+signal host_ready
 signal reached_gate
 signal crossed_gate
 signal collected
 signal pause_requested
 
-enum State { RUNNING, QUESTION, EXIT, FINISHED }
+enum State { RUNNING, BLOCKED, QUESTION, EXIT, FINISHED }
 const SPEED := 7.8
 const JUMP := 8.9
 const GRAVITY := 22.0
@@ -21,6 +23,9 @@ var state := State.RUNNING
 var paused := false
 var distance := 0.0
 var collected_count := 0
+var next_stop := 0
+var guardian
+var encounter_camera: Camera3D
 var clock := 0.0
 var jump_buffer := 0.0
 var grace := 0.0
@@ -44,7 +49,7 @@ func start(stage: int, food: int):
 	update_view(1.0)
 
 func _physics_process(dt: float):
-	if state == State.QUESTION or state == State.FINISHED:
+	if state in [State.QUESTION,State.FINISHED,State.BLOCKED]:
 		return
 	if Input.is_action_just_pressed("run_pause"):
 		pause_requested.emit()
@@ -56,17 +61,63 @@ func _physics_process(dt: float):
 	var axis := Input.get_vector("run_left","run_right","run_up","run_down")
 	if not Input.is_action_pressed("run_jump"):
 		jump_lock = false
+	course.move_walls(clock,distance)
 	move_player(axis, dt)
 	mascot.animate(dt,player.velocity,player.is_on_floor())
 	update_view(dt)
 	update_pickups()
-	if state == State.RUNNING and distance >= course.finish-3.65:
+	if state == State.RUNNING and next_stop < course.stops.size() and distance >= course.stops[next_stop]:
+		# A distance crossing catches every lane, including jumps and fast runs.
+		state = State.BLOCKED
+		player.velocity = Vector3.ZERO
+		jump_buffer = 0.0
+		encounter.emit()
+	elif state == State.RUNNING and distance >= course.finish-3.65:
 		state = State.QUESTION
 		player.velocity = Vector3.ZERO
 		reached_gate.emit()
 	elif state == State.EXIT and distance >= course.finish+0.65:
 		state = State.FINISHED
 		crossed_gate.emit()
+
+func summon(host: int):
+	guardian = preload("res://run/guardian.gd").new()
+	add_child(guardian)
+	guardian.position = course.point(0,0,distance+3.6)
+	guardian.build(host)
+	# Close-up leaves the right side of the view for the host's question.
+	encounter_camera = Camera3D.new()
+	add_child(encounter_camera)
+	encounter_camera.position = guardian.position+Vector3(0,2.52,5.72)
+	encounter_camera.fov = 56.0
+	encounter_camera.look_at(guardian.position+Vector3(2.64,1.85,0))
+	var close_up := encounter_camera.transform
+	encounter_camera.transform = camera.transform
+	encounter_camera.make_current()
+	chirp(850,300,0.29)
+	# Let the player see the host materialize across the track before zooming in.
+	var entrance := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	entrance.tween_interval(0.45)
+	entrance.tween_property(encounter_camera,"transform",close_up,0.34)
+	entrance.tween_callback(player.hide)
+	entrance.tween_callback($Shadow.hide)
+	entrance.tween_callback(host_ready.emit)
+
+func clear_encounter():
+	if state != State.BLOCKED or not guardian.approved:
+		return
+	next_stop += 1
+	state = State.RUNNING
+	jump_lock = true
+	camera.make_current()
+	encounter_camera.queue_free()
+	player.show()
+	$Shadow.show()
+	sparkle(guardian.position+Vector3.UP*1.82)
+	var leave: Tween = guardian.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	leave.tween_property(guardian,"scale",Vector3.ONE*0.01,0.27)
+	leave.tween_callback(guardian.queue_free)
+	guardian = null
 
 func move_player(axis: Vector2, dt: float):
 	# Brief jump buffering and edge grace keep timing comfortable for beginners.

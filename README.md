@@ -15,14 +15,40 @@ Koşucunun 3B modelini gördükten sonra **Ağız parkuruna başla** düğmesine
 | W / ↑ ve S / ↓ | İleri koş ve geri dön |
 | A / ← ve D / → | Sola veya sağa yönel, mavi duvarın açık tarafına geç |
 | Boşluk | Turuncu engeli aşmak için koşarken zıpla |
+| 1 / 2 / 3 | Fen nöbetçisinin sorusuna cevap ver |
 | Esc | Koşuya ara ver veya devam et |
 | Fare | Besin ve cevap seç, enzimi sürükle veya pH değerini ayarla |
 
 **Ağız → Yutak → Yemek borusu → Mide → İnce bağırsak → Kalın bağırsak**
 
-Her altın küre bir ATP verir. Küre toplamak isteğe bağlıdır. Geçide yaklaşınca koşu durur ve o organın sorusu açılır.
-Yanlış yanıtta ipucunu okuyup tekrar dene. Doğru cevaptan sonra **Kapıyı aç** düğmesine bas ve yeşil geçitten koşarak geç.
-Altı parkurdan sonra dolaşım, solunum, boşaltım ve koordinasyon için beş soru daha var. On bir doğru yanıtla karnene ulaşırsın.
+| Parkur | Uzunluk | Engel | Fen nöbetçisi |
+|---|---:|---:|---:|
+| Ağız | 98 m | 6 | 1 |
+| Yutak | 112 m | 7 | 1 |
+| Yemek borusu | 126 m | 8 | 1 |
+| Mide | 140 m | 9 | 2 |
+| İnce bağırsak | 154 m | 10 | 2 |
+| Kalın bağırsak | 168 m | 11 | 2 |
+
+Parkur mesafeleri oyun ölçeğindedir. Engeller arasında 13–15 metre var.
+Turuncu engeller giderek yükselir ve mavi duvarların açık tarafı daralır.
+Yutaktan itibaren **mor duvarlar** sağa sola kayar. Duvarın hareketini izle ve boşluk genişlediğinde geç.
+Her altın küre bir ATP verir. Küre toplamak isteğe bağlıdır.
+
+### Fen nöbetçileri
+
+![Volt parkurda koşucunun yolunu kesiyor](docs/karsilasma.png)
+
+**Volt** fizik ve elektrik, **Pof** canlılar ve çevre, **Kozmo** Dünya ve uzay konularında sorular sorar.
+Karşılaşma yerleri her turda yeniden seçilir. Her karakter üç kez karşına çıkar. 24 soruluk havuzdan bir turda dokuz farklı soru gelir.
+
+![Pof bir fen sorusu soruyor](docs/fen-nobetcisi.png)
+
+Nöbetçi önüne çıktığında koşu ve zıplama durur. Fare veya 1, 2, 3 tuşlarıyla cevap ver.
+Yanlış yanıtta ipucunu okuyarak tekrar dene. Doğru yanıtın açıklamasını okuduktan sonra **Koşuya dön** düğmesiyle aynı noktadan devam et.
+
+Her parkurun sonundaki organ sorusunu da çözmen gerekir. Doğru cevaptan sonra **Kapıyı aç** düğmesine bas ve yeşil geçitten koşarak geç.
+Altı parkurdan sonra dolaşım, solunum, boşaltım ve koordinasyon için beş soru daha var. Toplam 20 doğru yanıtla karnene ulaşırsın.
 
 ## Otomatik kontrol
 
@@ -33,7 +59,7 @@ godot --headless --import
 godot --headless --fixed-fps 60 -s test.gd
 ```
 
-Test, 15 modeli oluşturur, altı parkuru Godot girdileriyle oynar, her soruda önce yanlış sonra doğru yanıtı dener ve karneye ulaşır. Başarılı koşunun son satırı `PASS` olur.
+Test 24 soru kartını kontrol eder, 15 modeli oluşturur ve altı parkuru Godot girdileriyle oynar. Dokuz karşılaşmada ve 11 biyo-geçitte yanlış cevap, hareket kilidi ve doğru cevap akışını sınar. Başarılı koşunun son satırı `PASS` olur.
 
 ## Tasarımı yönlendiren beş ilke
 
@@ -79,7 +105,8 @@ bir ATP daha düşer. Sıfır ATP ilerlemeyi engellemez. Solunum geçidi 8 ATP v
 - Main (Node2D) → üç Parallax2D → Sprite2D. gut.png tam arka plan, iki ayrı hızda kayan yiyecekler orta ve ön katmanlardır.
 - Menu → isteğe bağlı Lab → Map (koşucu seçimi ve 3B önizleme) → altı kez Run + HUD + Quiz → sistem haritası ve sorular → Report.
 - `run/Run.tscn` içinde CharacterBody3D, kapsül çarpışması, 3B koşucu ve takip kamerası bulunur. `runner.gd` hareket ve geçit durumlarını, `mascot.gd` besin modelleri ile kol ve bacak hareketlerini yönetir.
-- `run/course.gd` içinde TRACKS her engelin mesafesini ve açık tarafını belirler. 0 zıplama engeli, −1 solda açıklık, 1 sağda açıklık demektir. `dashboard.gd` sıradaki engele göre yönlendirme gösterir.
+- `run/course.gd` içinde TRACKS her engelin mesafesini ve açık tarafını belirler. 0 zıplama engeli, −1 solda açıklık, 1 sağda açıklık, MOVING hareketli duvar demektir. `dashboard.gd` sıradaki engele göre yönlendirme gösterir.
+- `run/science.gd` konu başına sekiz soru içerir. `run/guardian.gd` karakterleri oluşturur. `run/challenge.gd` cevapları işler. Koşu, BLOCKED durumundan ancak doğru cevap ve devam onayıyla çıkar.
 - Menü ve soru ekranları CanvasLayer → CenterContainer → PanelContainer → VBoxContainer yapısıyla başlar. game.gd etkileşimli alt düğümleri kurar.
 - HUD altındaki ColorRect ekranı bulanıklaştırır. Quiz içindeki NinePatchRect, ui.png üstündeki cam çerçeveyi kullanır. Alt üç düğme alternatif görsel olarak atlasta bulunur. Etkin düğmeler bio.tres içindeki Button, Gold, Coral ve Purple stillerini kullanır.
 - cover.png stil referansıdır. foods.png içinden icon(i) ile AtlasTexture alıp Sprite2D.texture veya Button.icon alanına ata.

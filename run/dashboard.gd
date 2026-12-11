@@ -71,9 +71,12 @@ func refresh(run, energy: int):
 	hint.text = "WASD / Yön tuşları    Koş      •      Boşluk    Zıpla      •      Esc    Duraklat"
 	for obstacle in run.course.barriers:
 		var ahead: float = -obstacle.position.z-run.distance
-		if ahead < -0.5 or ahead > 7.4:
+		if ahead < -0.5 or ahead > 10.0:
 			continue
-		if obstacle.position.y<1:
+		if obstacle is AnimatableBody3D:
+			hint.text = "Hareketli duvar   •   Genişleyen boşluktan geç"
+			hint.modulate = Color("ecbdff")
+		elif obstacle.position.y<1:
 			hint.text = "Turuncu engel   •   Koşarken BOŞLUK ile zıpla"
 			hint.modulate = Color("ffdb75")
 		else:

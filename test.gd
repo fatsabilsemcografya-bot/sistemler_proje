@@ -2,6 +2,8 @@ extends SceneTree
 
 var game
 var failures := 0
+var seen := {}
+var hosts := [0,0,0]
 var expected_route := ["Ağız","Yutak","Yemek borusu","Mide","İnce bağırsak","Kalın bağırsak"]
 
 func _initialize():
@@ -36,9 +38,89 @@ func tick(n: int):
 	for i in n:
 		await physics_frame
 
+func check_bank():
+	var deck := preload("res://run/science.gd").new()
+	var prompts := {}
+	var previous := -1
+	for i in 24:
+		var q := deck.draw()
+		verify(q.host!=previous and not prompts.has(q.prompt),"Repeated host or prompt")
+		previous = q.host
+		prompts[q.prompt] = true
+		verify(q.options.count(q.answer)==1 and q.options.size()==3,"Ambiguous answer")
+		var panel = preload("res://run/challenge.gd").new()
+		root.add_child(panel)
+		panel.setup(q,"İnce bağırsak")
+		panel.present()
+		var answer_index = q.options.find(q.answer)
+		panel.choose((answer_index+1)%3)
+		panel.choose(answer_index)
+		await process_frame
+		await process_frame
+		verify(Rect2(0,0,1280,720).encloses(panel.card.get_global_rect()),"Panel overflow: "+q.prompt)
+		verify(panel.solved and panel.feedback.text.contains(q.fact),"Missing explanation")
+		panel.queue_free()
+	print("Science bank: ",prompts.size())
+
+func solve_encounter(run):
+	var popup = game.challenge
+	var data = popup.question
+	var correct = data.options.find(data.answer)
+	verify(correct>=0 and data.options.size()==3,"Invalid choices")
+	verify(not seen.has(data.prompt),"Repeated question")
+	seen[data.prompt] = true
+	hosts[data.host] += 1
+	var before = run.player.position
+	var stage = game.stage
+	var n = run.next_stop
+	var energy = game.energy
+	verify(not popup.visible and run.player.visible,"Guard should appear on the road first")
+	key("run_up",true)
+	key("run_jump",true)
+	await tick(57)
+	stop()
+	verify(run.player.position==before and popup.visible,"Interaction not locked through camera transition")
+	verify(run.encounter_camera.current and run.guardian.visible,"Missing surprise host")
+	popup.choices[(correct+1)%3].pressed.emit()
+	popup.proceed()
+	game.quiz()
+	game.advance()
+	game.resume_course()
+	game.toggle_pause()
+	key("run_left",true)
+	key("run_jump",true)
+	key("run_up",true)
+	await tick(24)
+	stop()
+	verify(run.state==run.State.BLOCKED and not run.paused and run.player.position==before,"Guard bypassed")
+	verify(not popup.solved and not popup.resume_button.visible and not run.guardian.approved,"Incorrect answer opened road")
+	verify(game.energy<energy and popup.feedback.text.contains(data.hint),"Missing hint or penalty")
+	verify(Rect2(0,0,1280,720).encloses(popup.card.get_global_rect()),"Guard panel overflow")
+	var event := InputEventKey.new()
+	event.keycode = KEY_1 + correct
+	event.pressed = true
+	root.push_input(event,true)
+	await process_frame
+	event = event.duplicate()
+	event.pressed = false
+	root.push_input(event,true)
+	verify(popup.solved and popup.resume_button.visible and run.guardian.approved,"Correct answer rejected")
+	popup.resume_button.pressed.emit()
+	verify(run.state==run.State.RUNNING and run.camera.current,"Did not restore the runner")
+	verify(game.stage==stage and run.next_stop==n+1 and run.course.door.collision_layer!=0,"Guard opened the organ gate")
+	if seen.size()==1:
+		key("run_down",true)
+		await tick(10)
+		stop()
+		verify(run.player.position.z>before.z,"Cannot backtrack after a challenge")
+
 func play_course(index: int):
 	var run = game.runner
 	var track = run.course.TRACKS[index]
+	verify(run.course.finish==98+14*index,"Course length")
+	for j in range(1,track.size()):
+		verify(track[j][0]-track[j-1][0]>=12,"Obstacles too close")
+	verify(run.course.stops.size()==(1 if index<3 else 2),"Missing stops")
 	verify(game.Q[index][0] == expected_route[index],"Wrong stop")
 	verify(run.course.door.collision_layer != 0,"Gate initially open")
 	verify(game.chosen == 11 and run.mascot.torso.get_child_count()>0,"Lost runner")
@@ -48,8 +130,8 @@ func play_course(index: int):
 	await tick(3)
 	if index==0:
 		key("run_up",true)
-		await tick(110)
-		verify(run.distance>8.9 and run.distance<10,"A hurdle must stop the runner")
+		await tick(145)
+		verify(run.distance>12.9 and run.distance<14,"A hurdle must stop the runner")
 		var before = run.distance
 		game.toggle_pause()
 		await tick(8)
@@ -57,7 +139,17 @@ func play_course(index: int):
 		game.toggle_pause()
 	var jumped := false
 	var lateral := false
-	for frame in 1600:
+	var previous_wall_x := 0.0
+	if index>0:
+		var wall = run.course.moving_walls[0]
+		previous_wall_x = wall.position.x
+		await tick(18)
+		verify(absf(previous_wall_x-wall.position.x)>0.001,"Wall not moving")
+	for frame in 3100:
+		if run.state == run.State.BLOCKED:
+			stop()
+			await solve_encounter(run)
+			continue
 		if run.state == run.State.QUESTION:
 			break
 		var target := 0.0
@@ -66,9 +158,13 @@ func play_course(index: int):
 			var ahead: float = obstacle[0]-run.distance
 			if ahead < -1.1:
 				continue
-			target = obstacle[1]*2.6
+			target = 3.20 if obstacle[1]==run.course.MOVING else obstacle[1]*2.79
 			should_jump = obstacle[1]==0 and ahead>0 and ahead<2.9 and run.player.is_on_floor()
 			break
+		if run.next_stop < run.course.stops.size():
+			var to_guard: float = run.course.stops[run.next_stop] - run.distance
+			if to_guard < 2.0 and to_guard>1.5:
+				should_jump = true
 		var x: float = run.player.position.x-run.course.center(run.distance)
 		key("run_up",true)
 		key("run_jump",should_jump)
@@ -78,13 +174,11 @@ func play_course(index: int):
 		jumped = jumped or run.player.position.y>1.25
 		lateral = lateral or absf(x)>1.75
 	stop()
+	verify(run.next_stop==run.course.stops.size(),"Skipped guard")
 	verify(jumped and lateral,"Need to jump and strafe")
 	verify(game.active and run.state==run.State.QUESTION,"Missed question at "+str(run.player.position))
 	verify(run.collected_count>0,"ATP not collected")
 	print(expected_route[index],"  distance=",run.distance,"  pickups=",run.collected_count)
-	if not game.active:
-		quit(1)
-		await process_frame
 
 func solve(index: int):
 	game.answer("x")
@@ -123,6 +217,7 @@ func solve(index: int):
 	verify(game.stage==index+1,"Stage did not advance exactly once")
 
 func run():
+	await check_bank()
 	game = load("res://Main.tscn").instantiate()
 	root.add_child(game)
 	await check_layout()
@@ -151,17 +246,21 @@ func run():
 	for i in game.Q.size():
 		if i < 6:
 			await play_course(i)
+			if not game.active:
+				quit(1)
+				return
 		elif i<10:
 			await check_layout()
 			game.quiz()
 		verify(game.stage==i,"Wrong index")
 		await solve(i)
 	await check_layout()
-	verify(game.layers.back().name=="Report" and game.mistakes==11,"Incorrect report")
+	verify(game.layers.back().name=="Report" and game.mistakes==20 and game.cleared_guards==9 and hosts==[3,3,3],"Incorrect report")
 	game.menu()
 	game.quick_start()
 	game.go.pressed.emit()
 	await tick(4)
+	verify(game.cleared_guards==0 and game.mistakes==0,"Stale challenges")
 	game.toggle_pause()
 	game.abandon()
 	verify(game.runner==null and game.stage==0 and game.backdrop.visible,"Restart failed")

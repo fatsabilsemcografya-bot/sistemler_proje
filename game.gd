@@ -42,6 +42,9 @@ var dashboard
 var chosen := -1
 var solved := false
 var total_collected := 0
+var science
+var challenge
+var cleared_guards := 0
 var backdrop := Node2D.new()
 var preview
 var selection_title: Label
@@ -134,7 +137,7 @@ func menu():
 	var box = screen("Menu")
 	label(box,"İnsan Vücudu Macerası",42)
 	picture(box,preload("res://cover.png"),360)
-	label(box,"15 besin  •  6 koşu parkuru  •  11 biyo-geçit")
+	label(box,"6 parkur  •  9 sürpriz soru  •  11 biyo-geçit")
 	button(box,"Hızlı başla   •   Koşucunu seç",quick_start)
 	button(box,"Kendi takımımı kur",lab,"Gold")
 
@@ -210,6 +213,8 @@ func start():
 	best = 0
 	mistakes = 0
 	total_collected = 0
+	cleared_guards = 0
+	science = preload("res://run/science.gd").new()
 	var box = screen("Map")
 	label(box,"Koşucunu seç",34)
 	label(box,"Ağız   →   Yutak   →   Yemek borusu   →   Mide   →   İnce bağırsak   →   Kalın bağırsak",20)
@@ -278,10 +283,41 @@ func begin_course():
 	backdrop.hide()
 	runner = put(self,RUN_SCENE.instantiate())
 	runner.start(stage,chosen)
+	runner.encounter.connect(meet_guard)
 	runner.reached_gate.connect(quiz)
 	runner.crossed_gate.connect(finish_course)
 	runner.collected.connect(collect)
 	runner.pause_requested.connect(toggle_pause)
+	show_dashboard()
+
+func meet_guard():
+	clear()
+	var card = science.draw()
+	runner.summon(card.host)
+	challenge = put(self,preload("res://run/challenge.gd").new())
+	layers.append(challenge)
+	challenge.hide()
+	runner.host_ready.connect(challenge.present,CONNECT_ONE_SHOT)
+	challenge.setup(card,Q[stage][0])
+	challenge.attempted.connect(guard_answer)
+	challenge.continued.connect(resume_course)
+
+func guard_answer(correct: bool):
+	runner.guardian.react(correct)
+	if correct:
+		cleared_guards += 1
+		reward_correct()
+		runner.chirp(540,980,0.28)
+	else:
+		record_mistake()
+		runner.chirp(310,166,0.17)
+
+func resume_course():
+	if runner.state != runner.State.BLOCKED or not challenge.solved or not runner.guardian.approved:
+		return
+	clear()
+	challenge = null
+	runner.clear_encounter()
 	show_dashboard()
 
 func show_dashboard():
@@ -295,6 +331,8 @@ func collect():
 	total_collected += 1
 
 func toggle_pause():
+	if runner.state not in [runner.State.RUNNING,runner.State.EXIT]:
+		return
 	if runner.paused:
 		clear()
 		runner.paused = false
@@ -305,7 +343,8 @@ func toggle_pause():
 		var box = screen("Menu")
 		label(box,"Mola  •  "+Q[stage][0],32)
 		label(box,"Koş    WASD / Yön tuşları      •      Zıpla    Boşluk")
-		label(box,"Turuncu engelden atla. Mavi duvarın yanından geç. Altın küreler ATP verir.",18)
+		label(box,"Turuncu engelden atla. Mavi duvarı dolaş. Mor duvarın hareketini izle.",18)
+		label(box,"Bir fen nöbetçisi yolunu keserse sorusunu yanıtla.",18)
 		button(box,"Devam et   (Esc)",toggle_pause)
 		button(box,"Turu bitir ve menüye dön",abandon,"Coral")
 
@@ -459,23 +498,29 @@ func quiz():
 	active = true
 	_process(0)
 
+func record_mistake():
+	mistakes += 1
+	combo = 0
+	energy = maxi(0,energy-1)
+	if shield > 0:
+		shield -= 1
+	elif reserve <= 0:
+		energy = maxi(0,energy-1)
+
+func reward_correct():
+	combo += 1
+	best = maxi(best,combo)
+
 func answer(value):
 	if not active:
 		return
 	var q = Q[stage]
 	if value != q[2]:
-		mistakes += 1
-		combo = 0
-		energy = maxi(0,energy-1)
-		if shield > 0:
-			shield -= 1
-		elif reserve <= 0:
-			energy = maxi(0,energy-1)
+		record_mistake()
 		feedback.text = "İpucu mikroskobu  •  "+q[5]+" Tekrar dene."
 		feedback.modulate = Color("ffd166")
 		return
-	combo += 1
-	best = maxi(best,combo)
+	reward_correct()
 	if stage == LUNGS:
 		energy += 8
 	_process(0)
@@ -511,6 +556,7 @@ func report():
 	var box = screen("Report")
 	label(box,"Sistemler karnesi",36)
 	label(box,FOOD[chosen]+"   •   6 parkur tamamlandı   •   %d küre toplandı" % total_collected)
+	label(box,"Fen nöbetçileri   •   %d / 9 soru çözüldü" % cleared_guards)
 	label(box,"11 / 11 geçit açıldı    •    %d tekrar    •    En iyi kombo ×%d" % [mistakes,best])
 	label(box,"ATP %d   •   Kalan kalkan %d   •   Rezerv %d sn" % [energy,shield,ceil(reserve)])
 	for i in 3:
