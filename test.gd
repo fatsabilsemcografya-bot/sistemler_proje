@@ -50,10 +50,16 @@ func check_bank():
 		verify(q.options.count(q.answer)==1 and q.options.size()==3,"Ambiguous answer")
 		var panel = preload("res://run/challenge.gd").new()
 		root.add_child(panel)
-		panel.setup(q,"İnce bağırsak")
+		panel.hide()
+		panel.setup(q,"Kalın bağırsak")
+		await process_frame
+		await process_frame
 		panel.present()
 		var answer_index = q.options.find(q.answer)
 		panel.choose((answer_index+1)%3)
+		await process_frame
+		await process_frame
+		verify(Rect2(0,0,1280,720).encloses(panel.card.get_global_rect()),"Hint overflow: "+q.prompt)
 		panel.choose(answer_index)
 		await process_frame
 		await process_frame
@@ -95,7 +101,7 @@ func solve_encounter(run):
 	verify(run.state==run.State.BLOCKED and not run.paused and run.player.position==before,"Guard bypassed")
 	verify(not popup.solved and not popup.resume_button.visible and not run.guardian.approved,"Incorrect answer opened road")
 	verify(game.energy<energy and popup.feedback.text.contains(data.hint),"Missing hint or penalty")
-	verify(Rect2(0,0,1280,720).encloses(popup.card.get_global_rect()),"Guard panel overflow")
+	verify(Rect2(0,0,1280,720).encloses(popup.card.get_global_rect()),"Guard panel overflow: "+data.prompt)
 	var event := InputEventKey.new()
 	event.keycode = KEY_1 + correct
 	event.pressed = true

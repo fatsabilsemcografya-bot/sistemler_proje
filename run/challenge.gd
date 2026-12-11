@@ -67,7 +67,7 @@ func setup(data: Dictionary, organ: String):
 	line(name_row," •  "+Science.SUBJECTS[data.host],19,accent)
 	var prompt := line(stack,data.prompt,23,Color.WHITE)
 	prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	prompt.custom_minimum_size.y = 66
+	prompt.custom_minimum_size = Vector2(550,66)
 	prompt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	for i in 3:
 		var b := Button.new()
@@ -85,7 +85,7 @@ func setup(data: Dictionary, organ: String):
 		b.pressed.connect(choose.bind(i))
 		choices.append(b)
 	feedback = line(stack,"Yolu açmak için cevabı seç veya 1, 2, 3 tuşlarını kullan.",18,Color("b3d9ef"))
-	feedback.custom_minimum_size.y = 77
+	feedback.custom_minimum_size = Vector2(550,77)
 	feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	feedback.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	resume_button = Button.new()
