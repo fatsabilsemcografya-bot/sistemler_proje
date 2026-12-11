@@ -1,0 +1,83 @@
+extends CanvasLayer
+## Mouse-independent HUD for a 1280 × 720 logical canvas.
+var progress := ProgressBar.new()
+var counter: Label
+var hint: Label
+var meters: Label
+
+func panel(anchor: Vector2, offset: Vector2, dimensions: Vector2) -> PanelContainer:
+	var p := PanelContainer.new()
+	add_child(p)
+	p.theme = preload("res://bio.tres")
+	var style = p.theme.get_stylebox("panel","PanelContainer").duplicate()
+	style.bg_color = Color("071d36ef")
+	style.set_content_margin_all(13)
+	style.set_corner_radius_all(20)
+	p.add_theme_stylebox_override("panel",style)
+	p.anchor_left = anchor.x
+	p.anchor_top = anchor.y
+	p.position = offset + anchor*Vector2(1280,720)
+	p.size = dimensions
+	return p
+
+func text(parent: Node, value: String, font_size:=18, tint:="ffffff") -> Label:
+	var l := Label.new()
+	l.text = value
+	l.add_theme_font_size_override("font_size",font_size)
+	l.modulate = Color(tint)
+	parent.add_child(l)
+	return l
+
+func setup(stage: int, name_of_stage: String, img: Texture2D, food: String):
+	var identity = HBoxContainer.new()
+	panel(Vector2.ZERO,Vector2(22,20),Vector2(278,82)).add_child(identity)
+	var portrait := TextureRect.new()
+	portrait.texture = img
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	portrait.custom_minimum_size = Vector2(55,55)
+	identity.add_child(portrait)
+	var left := VBoxContainer.new()
+	left.add_theme_constant_override("separation",0)
+	identity.add_child(left)
+	text(left,"KOŞUCU  /  "+food,14,"97f5de")
+	text(left,name_of_stage,24)
+	var middle := VBoxContainer.new()
+	middle.add_theme_constant_override("separation",7)
+	panel(Vector2(0.5,0),Vector2(-258,20),Vector2(516,82)).add_child(middle)
+	var row := HBoxContainer.new()
+	middle.add_child(row)
+	text(row,"SİNDİRİM    %02d / 06" % (stage+1),17,"8effe3")
+	meters = text(row,"",17)
+	meters.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	meters.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	middle.add_child(progress)
+	progress.show_percentage = false
+	counter = text(panel(Vector2(1,0),Vector2(-280,20),Vector2(258,82)),"",20,"ffda74")
+	counter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint = text(panel(Vector2(0.5,1),Vector2(-370,-78),Vector2(740,57)),"",18)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+func refresh(run, energy: int):
+	var exit_open: bool = run.state == run.State.EXIT
+	progress.value = 100.0*run.distance/run.course.finish
+	meters.text = "KAPI AÇIK" if exit_open else "Geçide %d m" % ceil(run.course.finish-run.distance)
+	counter.text = "ATP  %d    •    Küre  %d / %d" % [energy,run.collected_count,run.course.pickups.size()]
+	hint.modulate = Color.WHITE
+	if exit_open:
+		hint.text = "Doğru cevap!   •   W veya ↑ ile yeşil kapıdan geç."
+		hint.modulate = Color("7bffcb")
+		return
+	hint.text = "WASD / Yön tuşları    Koş      •      Boşluk    Zıpla      •      Esc    Duraklat"
+	for obstacle in run.course.barriers:
+		var ahead: float = -obstacle.position.z-run.distance
+		if ahead < -0.5 or ahead > 7.4:
+			continue
+		if obstacle.position.y<1:
+			hint.text = "Turuncu engel   •   Koşarken BOŞLUK ile zıpla"
+			hint.modulate = Color("ffdb75")
+		else:
+			var direction := "sağdan geç  (D / →)" if obstacle.position.x < run.course.center(-obstacle.position.z) else "soldan geç  (A / ←)"
+			hint.text = "Mavi duvar   •   "+direction
+			hint.modulate = Color("7af5ff")
+		break

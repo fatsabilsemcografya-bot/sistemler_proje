@@ -7,6 +7,7 @@ const SYSTEMS = ["Sindirim","Dolaşım","Solunum","Boşaltım","Koordinasyon"]
 # Durak, görev, doğru yanıt, diğer seçenekler, açıklama
 const Q = [
  ["Ağız","Nişastalı ekmeğe uygun enzimi sürükle veya seç.","Amilaz","Lipaz","Pepsin","Dişler besini küçültür. Tükürük amilazı nişastayı parçalamaya başlar."],
+ ["Yutak","Yutkunurken besinin soluk borusuna girmesini hangi yapı önler?","Gırtlak kapağı","Diyafram","Dil altı bezi","Gırtlak kapağı yutkunurken soluk yolunu korur. Lokma yemek borusuna geçer."],
  ["Yemek borusu","Lokmayı mideye taşıyan kas dalgalarına ne denir?","Peristaltizm","Difüzyon","Süzülme","Ardışık kasılmalar lokmayı yer çekimine karşı bile ilerletebilir."],
  ["Mide","Pepsinin iyi çalıştığı asidik ortamı ayarla.","2","","","Pepsin pH 2 civarında proteinleri daha küçük peptitlere ayırır."],
  ["İnce bağırsak","Safranın küçük damlalara ayırdığı yağı hangi enzim sindirir?","Lipaz","Amilaz","Pepsin","Safra enzim değildir. Lipaz yağları parçalar, villuslar emilim alanını artırır."],
@@ -32,11 +33,26 @@ var stats: Label
 var go: Button
 var tube: HBoxContainer
 var layers = []
+const RUN_SCENE = preload("res://run/Run.tscn")
+const FIRST_OTHER_SYSTEM = 6
+const STOMACH = 3
+const LUNGS = 7
+var runner
+var dashboard
+var chosen := -1
+var solved := false
+var total_collected := 0
+var backdrop := Node2D.new()
+var preview
+var selection_title: Label
+var roster_buttons := {}
+
 
 func _ready():
+	add_child(backdrop)
 	for i in 3:
 		var p = Parallax2D.new()
-		add_child(p)
+		backdrop.add_child(p)
 		p.autoscroll = Vector2(0,-[3,9,18][i])
 		p.repeat_size = Vector2(0,720)
 		if i == 0:
@@ -68,6 +84,7 @@ func clear():
 		layer.hide()
 		layer.queue_free()
 	layers.clear()
+	solved = false
 
 func screen(id):
 	var layer = load("res://"+id+".tscn").instantiate()
@@ -117,8 +134,14 @@ func menu():
 	var box = screen("Menu")
 	label(box,"İnsan Vücudu Macerası",42)
 	picture(box,preload("res://cover.png"),360)
-	label(box,"15 besin  •  5 sistem görevi  •  10 biyo-geçit")
-	button(box,"Maceraya başla",lab)
+	label(box,"15 besin  •  6 koşu parkuru  •  11 biyo-geçit")
+	button(box,"Hızlı başla   •   Koşucunu seç",quick_start)
+	button(box,"Kendi takımımı kur",lab,"Gold")
+
+func quick_start():
+	deck = range(15)
+	count_groups = [5,5,5]
+	start()
 
 func lab():
 	clear()
@@ -147,7 +170,7 @@ func lab():
 	button(row,"Geri al",undo)
 	button(row,"Dengeli doldur",balanced,"Gold")
 	button(row,"Temizle",lab,"Coral")
-	go = button(row,"Haritaya geç",start)
+	go = button(row,"Koşucunu seç",start)
 	refresh()
 
 func choose(i):
@@ -176,13 +199,140 @@ func refresh():
 	go.modulate.a = 0.45 if go.disabled else 1.0
 
 func start():
+	if deck.size()!=15 or count_groups.has(0):
+		return
+	clear()
 	energy = count_groups[0]*4
 	shield = count_groups[1]
 	reserve = count_groups[2]*5.0
-	route()
+	stage = 0
+	combo = 0
+	best = 0
+	mistakes = 0
+	total_collected = 0
+	var box = screen("Map")
+	label(box,"Koşucunu seç",34)
+	label(box,"Ağız   →   Yutak   →   Yemek borusu   →   Mide   →   İnce bağırsak   →   Kalın bağırsak",20)
+	var row = put(box,HBoxContainer.new())
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	var preview_col = put(row,VBoxContainer.new())
+	var container = put(preview_col,SubViewportContainer.new())
+	var viewport = put(container,SubViewport.new())
+	viewport.size = Vector2i(275,248)
+	viewport.own_world_3d = true
+	viewport.transparent_bg = true
+	viewport.msaa_3d = Viewport.MSAA_2X
+	var camera = put(viewport,Camera3D.new())
+	camera.position = Vector3(0,1.25,3.45)
+	camera.fov = 37
+	camera.look_at(Vector3(0,0.92,0))
+	var fill = put(viewport,DirectionalLight3D.new())
+	fill.rotation_degrees = Vector3(10,58,0)
+	fill.light_energy = 0.57
+	var sun = put(viewport,DirectionalLight3D.new())
+	sun.rotation_degrees = Vector3(-32,-28,0)
+	sun.light_energy = 1.6
+	preview = put(viewport,Node3D.new())
+	selection_title = label(preview_col,"",22)
+	var roster = put(row,GridContainer.new())
+	roster.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	roster.columns = 5
+	roster_buttons.clear()
+	for i in deck:
+		if roster_buttons.has(i):
+			continue
+		var b = button(roster,"",pick_runner.bind(i),TINT[i/5])
+		b.icon = icon(i)
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.add_theme_constant_override("icon_max_width",69)
+		b.custom_minimum_size = Vector2(100,88)
+		b.tooltip_text = FOOD[i]
+		roster_buttons[i] = b
+	pick_runner(deck.front())
+	label(box,"WASD veya yön tuşlarıyla koş. Boşluk ile zıpla. Her kapıyı doğru yanıtla aç.",19)
+	go = button(box,"Ağız parkuruna başla",begin_course)
+	var row_bottom = put(box,HBoxContainer.new())
+	row_bottom.alignment = BoxContainer.ALIGNMENT_CENTER
+	button(row_bottom,"Takımı değiştir",lab,"Gold")
+	button(row_bottom,"Ana menü",menu,"Purple")
+
+func pick_runner(food: int):
+	if not deck.has(food):
+		return
+	chosen = food
+	for key in roster_buttons:
+		roster_buttons[key].modulate = Color.WHITE if key == chosen else Color("b4c0cf")
+	selection_title.text = FOOD[food]
+	for child in preview.get_children():
+		preview.remove_child(child)
+		child.queue_free()
+	var model = put(preview,preload("res://run/mascot.gd").new())
+	model.build(chosen)
+	model.rotation.y = -0.34
+	var spin = model.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+	spin.tween_property(model,"rotation:y",0.34,1.4)
+	spin.tween_property(model,"rotation:y",-0.34,1.4)
+
+func begin_course():
+	clear()
+	backdrop.hide()
+	runner = put(self,RUN_SCENE.instantiate())
+	runner.start(stage,chosen)
+	runner.reached_gate.connect(quiz)
+	runner.crossed_gate.connect(finish_course)
+	runner.collected.connect(collect)
+	runner.pause_requested.connect(toggle_pause)
+	show_dashboard()
+
+func show_dashboard():
+	dashboard = put(self,preload("res://run/dashboard.gd").new())
+	layers.append(dashboard)
+	dashboard.setup(stage,Q[stage][0],icon(chosen),FOOD[chosen])
+	dashboard.refresh(runner,energy)
+
+func collect():
+	energy += 1
+	total_collected += 1
+
+func toggle_pause():
+	if runner.paused:
+		clear()
+		runner.paused = false
+		show_dashboard()
+	else:
+		runner.paused = true
+		clear()
+		var box = screen("Menu")
+		label(box,"Mola  •  "+Q[stage][0],32)
+		label(box,"Koş    WASD / Yön tuşları      •      Zıpla    Boşluk")
+		label(box,"Turuncu engelden atla. Mavi duvarın yanından geç. Altın küreler ATP verir.",18)
+		button(box,"Devam et   (Esc)",toggle_pause)
+		button(box,"Turu bitir ve menüye dön",abandon,"Coral")
+
+func remove_course():
+	runner.hide()
+	runner.set_physics_process(false)
+	remove_child(runner)
+	runner.queue_free()
+	runner = null
+	backdrop.show()
+
+func abandon():
+	remove_course()
+	menu()
+
+func finish_course():
+	if runner.state != runner.State.FINISHED:
+		return
+	remove_course()
+	stage += 1
+	if stage == FIRST_OTHER_SYSTEM:
+		route()
+	else:
+		begin_course()
 
 func system_id():
-	return clampi(stage-4,0,4)
+	return clampi(stage-FIRST_OTHER_SYSTEM+1,0,4)
 
 func route():
 	clear()
@@ -190,7 +340,7 @@ func route():
 	label(box,"Vücut haritası",36)
 	silhouette(box)
 	for i in 5:
-		var line = ["Ağız → Yemek borusu → Mide → İnce bağırsak → Kalın bağırsak","Kalp ve damarlar","Alveoller ve mitokondri","Nefron","Bağışıklık ve sinir sistemi"][i]
+		var line = ["Ağız → Yutak → Yemek borusu → Mide → İnce bağırsak → Kalın bağırsak","Kalp ve damarlar","Alveoller ve mitokondri","Nefron","Bağışıklık ve sinir sistemi"][i]
 		var l = label(box,SYSTEMS[i]+"    •    "+line)
 		l.modulate = Color("64ffcc") if i == system_id() else (Color.WHITE if i < system_id() else Color("a4b9ca"))
 	button(box,Q[stage][0]+" geçidine gir",quiz)
@@ -203,11 +353,15 @@ func silhouette(box):
 	return v
 
 func _process(dt):
+	if runner != null and not runner.paused and runner.state in [runner.State.RUNNING,runner.State.EXIT]:
+		dashboard.refresh(runner,energy)
 	if active:
 		reserve = maxf(0,reserve-dt)
 		stats.text = "ATP %d     Kalkan %d     Rezerv %d sn     Kombo ×%d" % [energy,shield,ceil(reserve),combo]
 
 func quiz():
+	if stage < FIRST_OTHER_SYSTEM and (runner == null or runner.state != runner.State.QUESTION):
+		return
 	clear()
 	var hud = screen("HUD")
 	hud.get_parent().get_parent().set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
@@ -222,7 +376,7 @@ func quiz():
 	silhouette(top)
 	var col = put(top,VBoxContainer.new())
 	var q = Q[stage]
-	label(col,"%02d / 10    •    %s    /    %s" % [stage+1,SYSTEMS[system_id()],q[0]],24)
+	label(col,"%02d / 11    •    %s    /    %s" % [stage+1,SYSTEMS[system_id()],q[0]],24)
 	stats = label(col,"")
 	var bar = put(col,ProgressBar.new())
 	bar.max_value = Q.size()
@@ -235,47 +389,45 @@ func quiz():
 	inv.theme = preload("res://bio.tres")
 	tube = put(put(inv,PanelContainer.new()),HBoxContainer.new())
 	for i in deck:
-		if stage < 4:
+		if stage < 5:
 			picture(tube,icon(i),47)
 		else:
 			var g = i/5
-			var mol = label(tube,["Glikoz","Amino
-asit","Yağ
-asidi"][g],15)
+			var mol = label(tube,["Glikoz","Amino\nasit","Yağ\nasidi"][g],15)
 			mol.modulate = [Color("ffd166"),Color("ff958b"),Color("c6afff")][g]
 			bounce(mol,1.05)
 	var box = screen("Quiz")
-	if stage == 5:
+	if stage == FIRST_OTHER_SYSTEM:
 		var pulse = top.get_child(0)
 		pulse.pivot_offset = Vector2(35,55)
 		var beat = pulse.create_tween().set_loops()
 		beat.tween_property(pulse,"scale",Vector2.ONE*1.10,0.16)
 		beat.tween_property(pulse,"scale",Vector2.ONE,0.65)
-	var overlay = put(box.get_parent(),Control.new())
-	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# The frame sits underneath the controls, with a dark inset behind the question.
 	var frame = NinePatchRect.new()
 	frame.texture = preload("res://ui.png")
-	frame.region_rect = Rect2(49,54,1155,490)
-	frame.patch_margin_left = 120
-	frame.patch_margin_right = 120
-	frame.patch_margin_top = 110
-	frame.patch_margin_bottom = 110
-	frame.draw_center = false
+	frame.region_rect = Rect2(56,58,1143,480)
+	frame.patch_margin_left = 90
+	frame.patch_margin_right = 90
+	frame.patch_margin_top = 70
+	frame.patch_margin_bottom = 70
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var card = box.get_parent()
+	var overlay = put(card,Control.new())
+	card.move_child(overlay,0)
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	overlay.add_child(frame)
-	frame.set_anchors_preset(Control.PRESET_FULL_RECT)
-	frame.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	frame.offset_left = -20
 	frame.offset_top = -20
 	frame.offset_right = 20
 	frame.offset_bottom = 20
-	frame.show_behind_parent = true
+	frame.modulate.a = 0.48
 	box.custom_minimum_size.x = 880
-	if stage >= 5:
-		label(box,["Glikoz ve amino asitler kana, uzun zincirli yağların çoğu önce lenfe geçer.","Alveol → kan → hücre → mitokondri   •   CO₂ ters yönde yol alır.","Nefron   •   Süzülme → geri emilim ve salgılama → idrar","Savunma hücreleri kan ve lenf yoluyla dolaşır.","Kaslar çalıştıkça oksijen ve enerji ihtiyacı artar."][stage-5],17)
+	if stage >= FIRST_OTHER_SYSTEM:
+		label(box,["Glikoz ve amino asitler kana, uzun zincirli yağların çoğu önce lenfe geçer.","Alveol → kan → hücre → mitokondri   •   CO₂ ters yönde yol alır.","Nefron   •   Süzülme → geri emilim ve salgılama → idrar","Savunma hücreleri kan ve lenf yoluyla dolaşır.","Kaslar çalıştıkça oksijen ve enerji ihtiyacı artar."][stage-FIRST_OTHER_SYSTEM],17)
 	label(box,q[1],23)
-	if stage == 2:
+	if stage == STOMACH:
 		var ph = label(box,"pH 7")
 		var slider = put(box,HSlider.new())
 		slider.max_value = 14
@@ -297,7 +449,12 @@ asidi"][g],15)
 			button(row,opt,answer.bind(opt),"Gold",stage==0).custom_minimum_size.x = 225
 	feedback = label(box,"Biyo-geçit kapalı",18)
 	feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	go = button(box,"Geçitten ilerle",advance)
+	var next_text = "Geçitten ilerle"
+	if runner != null:
+		next_text = "Kapıyı aç   →   " + (Q[stage+1][0] if stage+1<FIRST_OTHER_SYSTEM else "Sistemler haritası")
+	elif stage==Q.size()-1:
+		next_text = "Karnemi gör"
+	go = button(box,next_text,advance)
 	go.hide()
 	active = true
 	_process(0)
@@ -319,11 +476,12 @@ func answer(value):
 		return
 	combo += 1
 	best = maxi(best,combo)
-	if stage == 6:
+	if stage == LUNGS:
 		energy += 8
 	_process(0)
 	active = false
-	feedback.text = "Geçit açıldı!  "+q[5]
+	solved = true
+	feedback.text = "Doğru!  "+q[5]
 	feedback.modulate = Color("68ffbd")
 	go.show()
 	go.scale.y = 0
@@ -331,6 +489,14 @@ func answer(value):
 	go.grab_focus()
 
 func advance():
+	if not solved:
+		return
+	solved = false
+	if runner != null:
+		clear()
+		runner.unlock()
+		show_dashboard()
+		return
 	var prev = system_id()
 	stage += 1
 	if stage == Q.size():
@@ -344,7 +510,8 @@ func report():
 	clear()
 	var box = screen("Report")
 	label(box,"Sistemler karnesi",36)
-	label(box,"10 / 10 geçit açıldı    •    %d tekrar    •    En iyi kombo ×%d" % [mistakes,best])
+	label(box,FOOD[chosen]+"   •   6 parkur tamamlandı   •   %d küre toplandı" % total_collected)
+	label(box,"11 / 11 geçit açıldı    •    %d tekrar    •    En iyi kombo ×%d" % [mistakes,best])
 	label(box,"ATP %d   •   Kalan kalkan %d   •   Rezerv %d sn" % [energy,shield,ceil(reserve)])
 	for i in 3:
 		label(box,"%s   × %d" % [GROUPS[i],count_groups[i]])
