@@ -9,19 +9,21 @@ var body := Node3D.new()
 var course
 var from: float
 var until: float
-var offset := 0.0
 var speed: float
 var distance: float
 var age := 0.0
 var lane := 0
 var twin
+var start: float
+var entry := Vector2.ZERO
+var sway := 0.0
 var active := false
 
-func build(track, start: float, end: float, virus: bool):
+func build(track, first: float, end: float, virus: bool):
 	course = track
-	from = start
+	from = first
 	until = end
-	speed = 4.3+course.level*0.2
+	speed = 2.4+course.level*0.1
 	add_child(body)
 	if virus:
 		art.ball(body,Vector3.ZERO,Vector3.ONE*1.3,"7a2fc4")
@@ -43,18 +45,24 @@ func build(track, start: float, end: float, virus: bool):
 	restart()
 
 func restart():
-	distance = from
+	# Every attack starts somewhere else: another depth, lane and wall or the ceiling.
+	start = from-randf_range(0,0.35)*(from-until)
+	distance = start
+	entry = [Vector2(-4.6,2.4),Vector2(4.6,2.4),Vector2(0,5.2),Vector2(-3.6,4.4),Vector2(3.6,4.4)].pick_random()
+	sway = randf_range(-0.6,0.6)
 	age = 0
 	active = false
 	hide()
-	lane = randi_range(0,2)
+	lane = (lane+randi_range(1,2))%3
 	# A pair always leaves one free lane.
-	if twin != null and twin.lane == lane:
-		lane = (lane+randi_range(1,2))%3
+	if twin != null:
+		sway = 0
+		if twin.lane == lane:
+			lane = (lane+randi_range(1,2))%3
 
 func advance(dt: float, runner: float):
 	# Wake up when the runner gets close. Never appear right in front of them.
-	if age == 0 and (runner < until-7.0 or runner > from-5.5):
+	if age == 0 and (runner < until-7.0 or runner > start-4.5):
 		return
 	if age > 0 and (distance <= until or distance < runner-3.0):
 		restart()
@@ -66,7 +74,10 @@ func advance(dt: float, runner: float):
 	if active:
 		distance -= speed*dt
 		body.rotation.x += speed*dt/RADIUS
-	position = course.point(LANES[lane],RADIUS,distance)
+	# Drop in from the vessel wall, then roll along the lane. Single ones also weave.
+	var landed := smoothstep(0.0,WARNING,age)
+	var x: float = LANES[lane]+sway*sin((start-distance)*1.1)
+	position = course.point(lerpf(entry.x,x,landed),lerpf(entry.y,RADIUS,landed),distance)
 
 func touches(player: Vector3) -> bool:
 	if not active:

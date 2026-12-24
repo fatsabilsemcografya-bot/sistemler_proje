@@ -39,8 +39,8 @@ const TRACKS = [
 	[[14,VALVE],[28,0],[42,1],[56,VALVE],[70,MOVING],[84,0],[98,VALVE],[112,-1]],
 	[[14,-1],[28,MOVING],[42,0],[56,1],[70,MOVING],[84,0],[98,-1],[112,VALVE]]
 ]
-# Gaps after these obstacles hold oncoming hazards, listed per vessel course.
-const ONCOMING = [[1,3,5],[0,2,4,5],[0,2,3,5,6],[0,1,3,4,6]]
+# Number of gaps with oncoming hazards per vessel course. The gaps are drawn at random.
+const ONCOMING = [3,4,5,5]
 const ENCOUNTERS = [1,1,1,2,2,2,0,0,0,0,0,0,0,0]
 var stops: Array[float] = []
 var moving_walls: Array[AnimatableBody3D] = []
@@ -49,6 +49,8 @@ var hazards: Array[Node3D] = []
 var valves: Array[Dictionary] = []
 # Difficulty restarts at a medium level when the runner enters the bloodstream.
 var level: int
+# The layout in use. Vessel courses are reshuffled on every visit.
+var track := []
 var art := Parts.new()
 var stage: int
 var finish: float
@@ -69,7 +71,7 @@ func build(index: int):
 	stage = index
 	level = stage if stage<FIRST_VESSEL else (stage-4 if stage<FIRST_KIDNEY else stage-8)
 	rng.seed = stage + 577
-	var track = TRACKS[stage]
+	track = TRACKS[stage] if stage<FIRST_VESSEL else shuffled(TRACKS[stage])
 	finish = track.back()[0] + 14.0
 	plan_encounters(track)
 	lighting()
@@ -108,17 +110,39 @@ func build(index: int):
 	pickup(point(0,0.89,finish-6))
 	gate()
 	if stage >= FIRST_VESSEL and stage < FIRST_KIDNEY:
-		oncoming(track)
+		oncoming()
 
-func oncoming(track: Array):
-	for gap in ONCOMING[stage-FIRST_VESSEL]:
+func shuffled(plan: Array) -> Array:
+	var kinds := plan.map(func(spec): return spec[1])
+	while true:
+		kinds.shuffle()
+		var fair := true
+		for i in range(1,kinds.size()):
+			# Two valves or two microbes in a row would mean standing still too long.
+			if kinds[i]==kinds[i-1] and kinds[i] in [VALVE,MOVING]:
+				fair = false
+		if fair:
+			break
+	var result := []
+	for i in plan.size():
+		var shift := 0 if i in [0,plan.size()-1] else randi_range(-1,1)
+		result.append([plan[i][0]+shift,kinds[i]])
+	return result
+
+func oncoming():
+	var gaps := range(track.size()-1)
+	gaps.shuffle()
+	for gap in gaps.slice(0,ONCOMING[stage-FIRST_VESSEL]):
 		var first
 		# The last two courses send pairs. One of the three lanes stays free.
 		for i in (2 if stage>LUNG else 1):
 			var hazard := preload("res://run/hazard.gd").new()
 			add_child(hazard)
 			hazard.twin = first
-			hazard.build(self,track[gap+1][0]-2.0,track[gap][0]+4.0,(gap+i)%2==1)
+			if first != null:
+				first.twin = hazard
+				first.sway = 0
+			hazard.build(self,track[gap+1][0]-2.0,track[gap][0]+4.0,randf()<0.5)
 			hazards.append(hazard)
 			first = hazard
 
@@ -135,7 +159,7 @@ func deadly(at: Vector3) -> bool:
 func respawn_point(d: float) -> float:
 	# Just past the last obstacle that was fully cleared.
 	var safe := 0.0
-	for spec in TRACKS[stage]:
+	for spec in track:
 		if spec[0] < d-1.2:
 			safe = spec[0]+1.9
 	return safe
@@ -156,7 +180,9 @@ func move_walls(time: float, distance: float):
 		var d := -wall.position.z
 		# Do not squeeze the player against the edge while crossing the opening.
 		if absf(d-distance)>0.79:
-			wall.position.x = center(d)+1.68*sin(time*(1.55+level*0.12)+d)
+			var pace: float = wall.get_meta("pace",1.0)
+			var phase: float = wall.get_meta("phase",d)
+			wall.position.x = center(d)+1.68*sin(time*(1.55+level*0.12)*pace+phase)
 	for clot in clots:
 		# Clots swell out of the vessel floor early enough to react.
 		var ahead := -clot.position.z-distance
@@ -429,6 +455,9 @@ func barrier(distance: int, lane: int):
 	obstacle.set_meta("kind",lane)
 	barriers.append(obstacle)
 	if stage >= FIRST_VESSEL:
+		if moving:
+			obstacle.set_meta("phase",randf()*TAU)
+			obstacle.set_meta("pace",randf_range(0.8,1.25)*[-1,1].pick_random())
 		if stage >= FIRST_KIDNEY and not moving:
 			kidney_barrier(obstacle,lane,width,h)
 		else:

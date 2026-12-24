@@ -16,8 +16,8 @@ Koşucunun 3B modelini gördükten sonra **Ağız parkuruna başla** düğmesine
 | A / ← ve D / → | Sola veya sağa yönel, mavi duvarın açık tarafına geç |
 | Boşluk | Turuncu engeli aşmak için koşarken zıpla |
 | 1 / 2 / 3 | Fen nöbetçisinin sorusuna cevap ver |
-| Fare sol tuşu | Basılı tutunca imlece doğru koş |
-| Fare sağ tuşu | Zıpla |
+| Fare tıklaması | İlk tıkla koşu başlar, sonraki her tıkta zıpla |
+| Fare imleci | Yön ver. İmleci en alta indirince dur |
 | Esc / Duraklat düğmesi | Koşuya ara ver veya devam et |
 | Fare | Besin ve cevap seç, enzimi sürükle veya pH değerini ayarla |
 
@@ -56,6 +56,7 @@ Sindirim bitince bir **alyuvar** olarak kan dolaşımında koşarsın. Kontrolle
 ![Kalp kapakçığı açılıyor](docs/dolasim-kapakcik.png)
 
 Dolaşım turuna **5 canla** başlarsın. Can kaybedince son geçtiğin engelin arkasından devam eder, iki saniye korunursun.
+Engellerin sırası, mikropların hareketi ve karşıdan gelenlerin çıkış yeri her denemede değişir.
 Canların bitince aynı parkuru 5 canla yeniden deneyebilirsin. Sindirim parkurlarında can kaybı yoktur.
 
 Akciğer kılcallarında mavi **O₂ moleküllerini** topla. Alyuvar koyu kırmızıdan parlak kırmızıya döner.
@@ -159,7 +160,7 @@ bir ATP daha düşer. Sıfır ATP ilerlemeyi engellemez. Solunum geçidi 8 ATP v
 - Main (Node2D) → üç Parallax2D → Sprite2D. gut.png tam arka plan, iki ayrı hızda kayan yiyecekler orta ve ön katmanlardır.
 - Menu → isteğe bağlı Lab → Map (koşucu seçimi ve 3B önizleme) → altı kez Run + HUD + Quiz → sistem haritası → dört dolaşım parkuru → solunum sorusu → dört boşaltım parkuru → koordinasyon soruları → Report.
 - `run/Run.tscn` içinde CharacterBody3D, kapsül çarpışması, 3B koşucu ve takip kamerası bulunur. `runner.gd` hareket ve geçit durumlarını, `mascot.gd` besin modelleri ile kol ve bacak hareketlerini yönetir.
-- `run/course.gd` içinde TRACKS her engelin mesafesini ve açık tarafını belirler. 0 zıplama engeli, −1 solda açıklık, 1 sağda açıklık, MOVING hareketli duvar, VALVE kapakçık demektir. ONCOMING karşıdan gelenlerin çıktığı aralıkları belirler, hareketleri `run/hazard.gd` içindedir. FIRST_VESSEL ile başlayan parkurlar damar, FIRST_KIDNEY ile başlayanlar böbrek engellerini kullanır. Solunum sorusu parkur olmadığı için boşaltımda parkur numarası durak numarasından bir küçüktür (`course_index()`). `dashboard.gd` sıradaki engele göre yönlendirme gösterir.
+- `run/course.gd` içinde TRACKS her engelin mesafesini ve açık tarafını belirler. 0 zıplama engeli, −1 solda açıklık, 1 sağda açıklık, MOVING hareketli duvar, VALVE kapakçık demektir. `shuffled` damardan sonraki bütün engelleri her girişte karıştırır. ONCOMING kaç aralıkta karşıdan gelen olacağını belirler, hareketleri `run/hazard.gd` içindedir. FIRST_VESSEL ile başlayan parkurlar damar, FIRST_KIDNEY ile başlayanlar böbrek engellerini kullanır. Solunum sorusu parkur olmadığı için boşaltımda parkur numarası durak numarasından bir küçüktür (`course_index()`). `dashboard.gd` sıradaki engele göre yönlendirme gösterir.
 - `run/science.gd` konu başına sekiz soru içerir. `run/guardian.gd` karakterleri oluşturur. `run/challenge.gd` cevapları işler. Koşu, BLOCKED durumundan ancak doğru cevap ve devam onayıyla çıkar.
 - Menü ve soru ekranları CanvasLayer → CenterContainer → PanelContainer → VBoxContainer yapısıyla başlar. game.gd etkileşimli alt düğümleri kurar.
 - HUD altındaki ColorRect ekranı bulanıklaştırır. Quiz içindeki NinePatchRect, ui.png üstündeki cam çerçeveyi kullanır. Alt üç düğme alternatif görsel olarak atlasta bulunur. Etkin düğmeler bio.tres içindeki Button, Gold, Coral ve Purple stillerini kullanır.
