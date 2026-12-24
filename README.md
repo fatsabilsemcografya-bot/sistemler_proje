@@ -52,13 +52,17 @@ bir enerji daha düşer. Sıfır enerji ilerlemeyi engellemez. Solunum geçidi 8
 Sorular 7. sınıf Fen Bilimleri 3. ünitesine ([Vücudumuzdaki Sistemler](https://tymm.meb.gov.tr/fen-bilimleri-dersi/unite/430), FB.7.3.1 - FB.7.3.9) göre yazıldı.
 Program böbreğin ayrıntılı yapısına (nefron) ve enzimlerin yapısına girilmemesini ister. Yeni soru yazarken bu sınırları koru.
 
-## Oksi'nin Nefes Koşusu
+## Koşular
 
-Akciğer geçidinden önce oynanır (`run.gd`). Menüdeki "Koşuyu dene" düğmesi doğrudan açar.
+Motor `run.gd`, bölüm içerikleri `runs.gd` dosyasındadır. Menüdeki sarı düğmeler koşuları doğrudan açar.
+
+- **Sindirim Koşusu**, Ağız geçidinden önce oynanır. Oyuncu takımından bir besin seçer; besin organdan organa küçülür. Yemek borusundaki kasılma dalgaları kısa süre hızlandırır.
+- **Oksi'nin Nefes Koşusu**, Akciğer geçidinden önce oynanır.
+
 Fareyle oynanır: Oksi farenin bulunduğu şeride geçer, sağ tık zıplatır, sol tuş basılıyken turbo çalışır.
 Klavyede yukarı ve aşağı oklar şerit değiştirir, boşluk zıplatır, Shift turbo yapar, Esc duraklatır. Dokunmatikte kaydırıp dokunmak yeterlidir.
-Protein kalkanı bir çarpmayı karşılar, yağ rezervi turboya döner, karbonhidrat seçimi koşudaki glikoz sayısını belirler.
-Organlar, sorular ve engeller `STOPS` dizisindedir. Yanlış kapı ipucu verir ve aynı soru yeniden gelir.
+Protein kalkanı bir çarpmayı karşılar, yağ rezervi turboya döner, karbonhidrat seçimi yolda çıkan ve enerji veren dostların sayısını belirler.
+Yeni koşu eklemek için `runs.gd` içindeki `ALL` sözlüğüne bölüm, `game.gd` içindeki `RUN_AT` sözlüğüne geçit ekle. Yanlış kapı ipucu verir ve aynı soru yeniden gelir.
 
 ## Tarayıcı sürümü
 

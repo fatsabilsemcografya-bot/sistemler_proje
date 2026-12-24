@@ -1,22 +1,21 @@
 extends CanvasLayer
-# Oksi'nin Nefes Koşusu: üç şerit, zıplama, turbo ve organ sınırlarında bilgi kapıları.
+# Koşu motoru: üç şerit, zıplama, turbo ve organ sınırlarında bilgi kapıları.
+# Bölüm içerikleri runs.gd dosyasındadır; kind hangi bölümün oynanacağını seçer.
 
-# Organ, dünya, renk, [doğru, yanlış, yanlış], soru, açıklama, engeller
-const STOPS = [
- ["Burun","burun",Color.WHITE,["Temizler","Sindirir","Soğutur"],"Burundaki kıllar ve mukus havaya ne yapar?","Burun kılları ve mukus tozları tutar. Hava burunda ısınır ve nemlenir.",["kil","toz","mukus"]],
- ["Yutak","burun",Color("ffd9b8"),["Gırtlak","Yemek borusu","Mide"],"Hava yutaktan sonra hangi organa geçer?","Yutak ortak bir geçittir. Hava gırtlağa, besin yemek borusuna gider.",["toz","mikrop","mukus"]],
- ["Gırtlak","soluk",Color("ffc9d8"),["Ses oluşturur","Havayı süzer","Besini öğütür"],"Gırtlaktaki ses telleri ne işe yarar?","Hava ses tellerini titreştirir ve sesimiz oluşur.",["mukus","mikrop","toz"]],
- ["Soluk borusu","soluk",Color.WHITE,["Temiz hava","Sigara dumanı","Tozlu ortam"],"Solunum sistemimizin sağlığını hangisi korur?","Temiz hava solumak ve sigara dumanından uzak durmak akciğerleri korur.",["duman","mukus","toz"]],
- ["Akciğerler","akciger",Color.WHITE,["Karbondioksit","Oksijen","Su"],"Kandan akciğere geçip dışarı verilen gaz hangisidir?","Akciğerlerde oksijen kana geçer, karbondioksit nefesle dışarı verilir.",["mikrop","toz","duman"]]
-]
-const TALL = ["kil","duman"] # Üstünden zıplanamaz, şerit değiştirmek gerekir
+const RUNS = preload("res://runs.gd")
+const TALL = ["kil","duman","dis","balon","villus","artik"] # Üstünden zıplanamaz, şerit değiştirmek gerekir
 const LANES = [402.0,502.0,604.0]
 const HERO_X = 250.0
 const SPEED = 420.0
-const RUN_TIME = 7.5
-const ART = {"hava":8,"mukus":9,"kil":10,"duman":11}
+const ART = {"hava":8,"mukus":9,"kil":10,"duman":11,"dis":12,"tukuruk":13,"asit":14,"balon":15,"villus":16,"artik":17,"dalga":18,"parca":19}
+const FLAT = ["mukus","tukuruk","asit"]
+const SIZE = {"hava":52.0,"parca":54.0,"dalga":190.0,"mukus":150.0,"tukuruk":150.0,"asit":150.0,"kil":170.0,"duman":160.0,"dis":150.0,"balon":160.0,"villus":160.0,"artik":150.0,"toz":112.0,"mikrop":118.0}
 
 var game
+var kind = "solunum"
+var info: Dictionary
+var STOPS: Array
+var surf = 0.0 # Kasılma dalgasının ücretsiz hızı
 var stop = 0
 var lane = 1
 var foot = LANES[1]
@@ -53,6 +52,8 @@ var menu: PanelContainer
 var ride: Sprite2D
 
 func _ready():
+	info = RUNS.ALL[kind]
+	STOPS = info.stops
 	sugar = mini(game.count_groups[0],8)
 	for i in 2:
 		var w = TextureRect.new()
@@ -65,7 +66,6 @@ func _ready():
 	add_child(field)
 	shadow = blob(46)
 	hero = Sprite2D.new()
-	hero.scale = Vector2.ONE*0.55
 	field.add_child(hero)
 	hud()
 	paint()
@@ -205,6 +205,7 @@ func step(dt):
 	clock += dt
 	slow = maxf(0,slow-dt)
 	safe = maxf(0,safe-dt)
+	surf = maxf(0,surf-dt)
 	if toast_time > 0:
 		toast_time -= dt
 		if toast_time <= 0:
@@ -213,8 +214,9 @@ func step(dt):
 	var turbo = game.reserve > 0 and ending < 0 and (turbo_button.button_pressed or Input.is_key_pressed(KEY_SHIFT) or held)
 	if turbo:
 		game.reserve = maxf(0,game.reserve-dt)
-		safe = maxf(safe,0.15) # Turboda engeller zarar vermez
-	var v = SPEED*(0.45 if slow > 0 else (1.6 if turbo and not gate else 1.0))
+	if turbo or surf > 0:
+		safe = maxf(safe,0.15) # Hızlanırken engeller zarar vermez
+	var v = SPEED*(0.45 if slow > 0 else (1.6 if (turbo or surf > 0) and not gate else 1.0))
 	if ending >= 0:
 		v = SPEED*0.5
 	travelled += v*dt
@@ -228,7 +230,7 @@ func step(dt):
 	if ending >= 0:
 		board(dt)
 	else:
-		if clock < RUN_TIME:
+		if clock < STOPS[stop][7]:
 			spawn(v*dt)
 		elif gate == null and items.is_empty():
 			open_gate()
@@ -238,28 +240,39 @@ func step(dt):
 
 func place():
 	var h = height()
-	hero.texture = art(2 if h > 0 else int(travelled/36)%8)
+	var step_frame = 2 if h > 0 else int(travelled/36)%8
+	if kind == "solunum":
+		hero.texture = art(step_frame)
+		hero.scale = Vector2.ONE*0.55
+	else:
+		hero.texture = game.runner_frame(game.runner,step_frame)
+		# Besin sindirildikçe küçülür
+		var size = 0.74-0.05*mini(stop,STOPS.size()-1) if info.shrink else 0.74
+		hero.scale = Vector2.ONE*(size if stop == 0 else lerpf(hero.scale.x,size,0.06))
+	var tall = hero.texture.get_height()*hero.scale.y*0.455
 	var bob = 0.0 if h > 0 else absf(sin(travelled/72.0*PI/2))*6
 	if ending < 1.0:
-		hero.position = Vector2(HERO_X,foot-80-h-bob)
+		hero.position = Vector2(HERO_X,foot-tall-h-bob)
 	hero.z_index = roundi((foot-LANES[0])/50)+1
 	hero.modulate.a = 0.45 if safe > 0 and slow > 0 and int(clock*12)%2 else 1.0
 	shadow.position = Vector2(HERO_X,foot+2)
 	shadow.scale = Vector2.ONE*(1-h/320)
-	stats.text = "O₂ baloncuğu %d     Enerji %d     Kalkan %d     Turbo %d sn     Kombo ×%d" % [game.air,game.energy,game.shield,ceil(game.reserve),game.combo]
+	stats.text = "%s %d     Enerji %d     Kalkan %d     Turbo %d sn     Kombo ×%d" % [info.loot_name,game.loot[kind],game.energy,game.shield,ceil(game.reserve),game.combo]
 
-func add(kind,l,x,lift=0.0):
+func add(what,l,x,lift=0.0):
 	var n = Sprite2D.new()
-	var block = not kind in ["hava","glikoz"]
-	n.texture = art(ART[kind]) if ART.has(kind) else game.icon(15+game.HERO.find({"toz":"Toz Canavarı","mikrop":"Mikrop","glikoz":"Glikoz"}[kind]))
-	var size = {"hava":52.0,"glikoz":76.0,"mukus":150.0,"kil":170.0,"duman":160.0,"toz":112.0,"mikrop":118.0}[kind]
+	var block = RUNS.HIT.has(what)
+	if ART.has(what):
+		n.texture = art(ART[what])
+	else: # Karakterler: engel ya da toplanan dost
+		n.texture = game.icon(15+game.HERO.find({"toz":"Toz Canavarı","mikrop":"Mikrop"}.get(what,what)))
+		n.flip_h = block
+	var size = SIZE.get(what,82.0)
 	n.scale = Vector2.ONE*size/n.texture.get_width()
-	n.position = Vector2(x,LANES[l]-lift-(size*0.44 if block and kind != "mukus" else (12.0 if kind == "mukus" else 48.0)))
+	n.position = Vector2(x,LANES[l]-lift-(12.0 if what in FLAT else (size*0.44 if block or what == "dalga" else 48.0)))
 	n.z_index = l*2 if block else l*2+1
-	if kind in ["toz","mikrop"]:
-		n.flip_h = true
 	field.add_child(n)
-	items.append({"kind":kind,"lane":l,"node":n,"block":block,"lift":lift})
+	items.append({"kind":what,"lane":l,"node":n,"block":block,"lift":lift})
 
 func spawn(dx):
 	next_row -= dx
@@ -271,17 +284,20 @@ func spawn(dx):
 	var kinds = STOPS[stop][6]
 	var blocked = 2 if stop > 0 and randf() < 0.4 else 1
 	for i in blocked:
-		var kind = kinds.pick_random()
-		add(kind,order[i],1380)
-		if not kind in TALL and randf() < 0.5: # Engelin üstünde zıplama yayı
+		var what = kinds.pick_random()
+		add(what,order[i],1380)
+		if not what in TALL and randf() < 0.5: # Engelin üstünde zıplama yayı
 			for j in 3:
-				add("hava",order[i],1310+70*j,[70,110,70][j])
-	if sugar > 0 and randf() < 0.35:
+				add(info.loot,order[i],1310+70*j,[70,110,70][j])
+	var gift = STOPS[stop][8]
+	if gift == "dalga" and randf() < 0.6:
+		add(gift,order[2],1400)
+	elif gift != "" and gift != "dalga" and sugar > 0 and randf() < 0.35:
 		sugar -= 1
-		add("glikoz",order[2],1400)
+		add(gift,order[2],1400)
 	else:
 		for j in 4:
-			add("hava",order[2],1290+70*j)
+			add(info.loot,order[2],1290+70*j)
 
 func open_gate():
 	var s = STOPS[stop]
@@ -311,7 +327,7 @@ func advance(dx):
 		if item.block:
 			if near < 46 and same and safe <= 0 and (item.kind in TALL or height() < 42):
 				hit(item)
-		elif near < 52 and same and absf(height()-item.lift) < 72:
+		elif near < 52 and same and (absf(height()-item.lift) < 72 or item.kind == "dalga"):
 			collect(item)
 		if is_instance_valid(n) and n.position.x < -120:
 			drop(item)
@@ -327,8 +343,11 @@ func drop(item):
 
 func collect(item):
 	items.erase(item)
-	if item.kind == "hava":
-		game.air += 1
+	if item.kind == info.loot:
+		game.loot[kind] += 1
+	elif item.kind == "dalga":
+		surf = 1.1
+		say("Kasılma dalgası seni ileri itti!",1.4,Color("ffd166"))
 	else:
 		game.energy += 1
 	var t = item.node.create_tween().set_parallel()
@@ -344,7 +363,7 @@ func hit(item):
 		say("Kalkan seni korudu!",1.6,Color("ffd166"))
 	else:
 		slow = 1.0
-		say({"kil":"Burun kılları seni yavaşlattı.","toz":"Toz Canavarı yolunu kesti!","mukus":"Mukusa yapıştın!","mikrop":"Mikroba çarptın!","duman":"Duman nefesi zorlaştırır!"}[item.kind],1.6,Color("ffd166"))
+		say(RUNS.HIT[item.kind],1.6,Color("ffd166"))
 
 func judge():
 	var s = STOPS[stop]
@@ -360,7 +379,7 @@ func judge():
 	if not right: # Kısa bir tur daha koşup aynı soruya döner
 		wrong += 1
 		game.combo = 0
-		clock = RUN_TIME-2.5
+		clock = s[7]-2.5
 		next_row = 300
 		say("İpucu: "+s[5]+" Kapı birazdan tekrar geliyor.",6.0,Color("ffd166"))
 		return
@@ -376,6 +395,9 @@ func judge():
 		ending = 0.0
 		lane = 1
 		air_time = -1.0
+		if kind != "solunum":
+			say(info.end,9.0,Color("68ffbd"))
+			return
 		ride = Sprite2D.new()
 		ride.texture = game.icon(15+game.HERO.find("Alyuvar"))
 		ride.position = Vector2(1420,LANES[1]-70)
@@ -383,9 +405,16 @@ func judge():
 		ride.z_index = 2
 		field.add_child(ride)
 
-# Final: Oksi alyuvara biner ve kana karışır
+# Final: Oksi alyuvara binip kana karışır, besinler ise koşarak uzaklaşır
 func board(dt):
 	ending += dt
+	if kind != "solunum":
+		if ending >= 1.0:
+			hero.position.x += 620*dt
+			shadow.hide()
+		if ending > 3.2:
+			finish()
+		return
 	if ending < 1.0:
 		ride.position.x = lerpf(1420,HERO_X+190,ease(ending,0.4))
 		return
@@ -393,7 +422,7 @@ func board(dt):
 	if ending < 1.6:
 		var k = (ending-1.0)/0.6
 		hero.position = Vector2(HERO_X,LANES[1]-80).lerp(seat,k)-Vector2(0,sin(k*PI)*90)
-		say("Oksi alyuvara bindi! Oksijen akciğerlerden kana geçti.",9.0,Color("68ffbd"))
+		say(info.end,9.0,Color("68ffbd"))
 	else:
 		ride.position.x += dt*(200+(ending-1.6)*500)
 		hero.position = seat

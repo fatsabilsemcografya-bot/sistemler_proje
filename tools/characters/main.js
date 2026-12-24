@@ -31,7 +31,14 @@ function face(G,b,{x=0,y=0,s=1,mood='smile',gap=.3,cheek='#ff7f8c'}={}){
  else if(mood=='o')G.add(S(.075*s,smooth('#5a1220'),[x,my-.06*s,z],[1,1.25,.4]));
  else G.add(tube([-1,-.4,.4,1].map((t,i)=>{const X=x+t*.15*s,Y=my-.05*s+(mood=='angry'?-.05*t*t:.03*Math.sin(i*3))*s;return[X,Y,front(b,X,Y)+.02]}),.026*s,blk));
 }
+let pose=null;
 function limbs(G,c,{w=.8,y=-.1,b=-.85,lx=.3,x=0,shoe='#ffffff'}={}){const m=smooth(c),sh=smooth(shoe),L=new T.Group();L.position.x=x;G.add(L);
+ if(pose){ // koşu karesi: pose.ph 0-1 adım evresi, pose.dir koşu yönü
+  const D=pose.dir,P=(p,a,l)=>[p[0]+D*Math.sin(a)*l,p[1]-Math.cos(a)*l,p[2]];pose.foot=b-.66;
+  for(const k of[0,1]){const s=(pose.ph+k/2)*Math.PI*2,z=k?-.2:.22,a=.85*Math.sin(s),hip=[D*(k?1:-1)*lx*.35,b+.22,z],kn=P(hip,a,.42),q=a-.15-1.1*Math.max(0,Math.cos(s)),ft=P(kn,q,.34);
+   L.add(tube([hip,kn,ft],.08,m));const f=S(.17,sh,[ft[0]+D*.07*Math.cos(q),ft[1]+.07*Math.sin(q),z],[1.45,.75,1]);f.rotation.z=D*q;L.add(f);
+   const e=k?1:-1,A=-.8*Math.sin(s),sd=[e*w*.9,y,.12],el=P(sd,A+D*e*.45,.27),hd=P(el,A+1.2,.26);L.add(tube([[e*w*.5,y+.05,0],sd,el,hd],.07,m),S(.135,sh,hd))}
+  return}
  // koşu pozu; kol ve bacaklar gövdenin içinden başlar ki kopuk görünmesin
  L.add(tube([[-w*.55,y+.05,0],[-w,y,.02],[-w-.24,y-.1,.06],[-w-.3,y+.16,.22]],.07,m),S(.135,sh,[-w-.3,y+.23,.24]));
  L.add(tube([[w*.55,y+.05,0],[w,y,0],[w+.24,y-.14,0],[w+.42,y-.32,-.05]],.07,m),S(.135,sh,[w+.45,y-.37,-.05]));
@@ -80,6 +87,7 @@ const C={
 addFoods(C,{T,V,M,S,mat,smooth,shape,tube,tex,rnd,front,face,limbs});
 const WORLDS={};addRun(C,WORLDS,{T,V,M,S,mat,smooth,shape,tube,rnd,face});
 window.worlds=Object.keys(WORLDS);
+window.foods='elma ekmek muz yulaf makarna yumurta yogurt mercimek balik badem zeytinyagi avokado ceviz tereyagi chia'.split(' ');
 window.names=Object.keys(C);
 window.draw=n=>{const s=new T.Scene();s.environment=env;s.environmentIntensity=.55;
  const G=new T.Group();C[n](G);const H=C[n].h;G.rotation.y=H?.3:-.16;G.rotation.z=H?-.08:-.05;const bx=new T.Box3().setFromObject(G),c=bx.getCenter(V()),d=bx.getSize(V());if(H)G.position.y=.06;else G.position.sub(c);s.add(G);
@@ -90,4 +98,8 @@ window.draw=n=>{const s=new T.Scene();s.environment=env;s.environmentIntensity=.
 window.world=n=>{R.setPixelRatio(1);R.setSize(1600,900);const s=new T.Scene();s.environment=env;s.environmentIntensity=.6;s.background=new T.Color('#7a2348');const G=new T.Group();WORLDS[n](G);s.add(G);
  const k=new T.DirectionalLight('#fff0dc',2.4);k.position.set(0,9,7);k.castShadow=true;k.shadow.mapSize.set(2048,2048);Object.assign(k.shadow.camera,{left:-12,right:12,top:12,bottom:-12});k.shadow.radius=5;k.shadow.normalBias=.04;s.add(k);
  const a=35*Math.PI/180,cam=new T.OrthographicCamera(-8,8,4.5,-4.5,.1,80);cam.position.set(0,1.9+20*Math.sin(a),20*Math.cos(a));cam.lookAt(0,1.9,0);R.shadowMap.enabled=true;R.setClearColor(0,1);R.render(s,cam);const u=R.domElement.toDataURL();R.setPixelRatio(2);R.setSize(384,384);return u};
+// Besinin koşu karesi; ayaklar her karakterde aynı hizada durur
+window.runner=(n,i)=>{const dir=n=='balik'?-1:1;pose={ph:i/8,dir,foot:0};R.setSize(256,256);const s=new T.Scene();s.environment=env;s.environmentIntensity=.55;seed=7;const G=new T.Group();C[n](G);G.rotation.y=.28*dir;G.position.y=-1.42-pose.foot;pose=null;s.add(G);
+ for(const[c,p,x]of[['#fff4e2',[-2.5,4,5],2.6],['#ffb45a',[-4,1,-3],3.2],['#58e0ff',[4,1,-3],2.2]]){const l=new T.DirectionalLight(c,x);l.position.set(...p);if(x==2.6){l.castShadow=true;l.shadow.mapSize.set(1024,1024);l.shadow.radius=6;l.shadow.normalBias=.03}s.add(l)}
+ const fish=n=='balik',h=fish?1.74:1.65,cam=new T.OrthographicCamera(-h,h,h,-h,.1,30);cam.position.set(fish?.04:0,fish?.077:0,10);R.shadowMap.enabled=true;R.setClearColor(0,0);R.render(s,cam);const u=R.domElement.toDataURL();R.setSize(384,384);return u};
 window.ready=1;

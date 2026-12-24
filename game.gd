@@ -37,7 +37,9 @@ var stats: Label
 var go: Button
 var tube: HBoxContainer
 var friend: Control
-var air = 0 # Koşuda toplanan oksijen baloncukları
+var loot = {"sindirim":0,"solunum":0} # Koşularda toplananlar
+var runner = 1 # Sindirim koşusunda oynanan besin (FOOD sırası)
+const RUN_AT = {0:"sindirim",6:"solunum"} # Bu geçitlerden önce koşu oynanır
 var layers = []
 
 func _ready():
@@ -141,15 +143,19 @@ func menu():
 	picture(box,preload("res://team.png"),360).custom_minimum_size.x = 780
 	label(box,"15 besin  •  5 sistem görevi  •  10 biyo-geçit  •  30 karakter")
 	button(box,"Maceraya başla",lab)
-	button(box,"Koşuyu dene",try_run,"Gold")
+	var row = put(box,HBoxContainer.new())
+	for at in RUN_AT:
+		var b = button(row,preload("res://runs.gd").ALL[RUN_AT[at]].title,try_run.bind(at),"Gold")
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
-# Menüden doğrudan koşu: dengeli takımla solunum geçidinden başlar
-func try_run():
+# Menüden doğrudan koşu: dengeli takımla o koşunun geçidinden başlar
+func try_run(at=6):
 	lab()
 	balanced()
 	start()
-	stage = 6
-	run()
+	runner = randi_range(0,14)
+	stage = at
+	run(RUN_AT[at])
 
 func lab():
 	clear()
@@ -159,7 +165,7 @@ func lab():
 	combo = 0
 	best = 0
 	mistakes = 0
-	air = 0
+	loot = {"sindirim":0,"solunum":0}
 	var box = screen("Lab")
 	label(box,"Besin Seçim Laboratuvarı",32)
 	label(box,"Her gruptan en az bir seçim yap. Tekrar serbest. Öneri 5 + 5 + 5.")
@@ -210,6 +216,7 @@ func start():
 	energy = count_groups[0]*4
 	shield = count_groups[1]
 	reserve = count_groups[2]*5.0
+	runner = deck[0]
 	route()
 
 func system_id():
@@ -227,16 +234,44 @@ func route():
 		var line = ["Ağız → Yutak → Yemek borusu → Mide → İnce bağırsak → Kalın bağırsak","Kalp ve damarlar","Burun → Yutak → Gırtlak → Soluk borusu → Akciğerler","Böbrekler ve idrar yolları","Kan hücreleri ve kan bağışı"][i]
 		var l = label(box,SYSTEMS[i]+"    •    "+line)
 		l.modulate = Color("64ffcc") if i == system_id() else (Color.WHITE if i < system_id() else Color("a4b9ca"))
-	if stage == 6:
-		button(box,"Oksi'nin Nefes Koşusu'na başla",run)
+	if stage == 0:
+		pick_runner(box)
+	if RUN_AT.has(stage):
+		var kind = RUN_AT[stage]
+		button(box,preload("res://runs.gd").ALL[kind].title+"  •  Başla",run.bind(kind))
 	else:
 		button(box,Q[stage][0]+" geçidine gir",quiz)
 
-# Akciğer geçidinden önceki koşu; bitince quiz() çağrılır
-func run():
+# Takımdaki besinlerden koşucu seçimi
+func pick_runner(box):
+	label(box,"Koşucunu seç",22)
+	var row = put(box,HBoxContainer.new())
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	var team = []
+	for i in deck:
+		if not i in team:
+			team.append(i)
+	for i in team:
+		var b = button(row,"",func():
+			runner = i
+			for c in row.get_child_count():
+				row.get_child(c).theme_type_variation = "Gold" if team[c] == i else "Button","Gold" if i == runner else "Button")
+		b.icon = icon(i)
+		b.tooltip_text = FOOD[i]
+		b.add_theme_constant_override("icon_max_width",50)
+
+func runner_frame(food,i):
+	var a = AtlasTexture.new()
+	a.atlas = preload("res://runners.webp")
+	a.region = Rect2(i*256,food*256,256,256)
+	return a
+
+# Geçitten önceki koşu; bitince quiz() çağrılır
+func run(kind="solunum"):
 	clear()
 	var r = preload("res://run.gd").new()
 	r.game = self
+	r.kind = kind
 	layers.append(r)
 	add_child(r)
 	return r
@@ -396,7 +431,7 @@ func report():
 	var box = screen("Report")
 	label(box,"Sistemler karnesi",36)
 	label(box,"10 / 10 geçit açıldı    •    %d tekrar    •    En iyi kombo ×%d" % [mistakes,best])
-	label(box,"Enerji %d   •   Kalan kalkan %d   •   Rezerv %d sn   •   Oksijen baloncuğu %d" % [energy,shield,ceil(reserve),air])
+	label(box,"Enerji %d   •   Kalan kalkan %d   •   Rezerv %d sn   •   Besin parçacığı %d   •   O₂ baloncuğu %d" % [energy,shield,ceil(reserve),loot.sindirim,loot.solunum])
 	for i in 3:
 		label(box,"%s   × %d" % [GROUPS[i],count_groups[i]])
 	label(box,"Yeni dostların")

@@ -12,8 +12,8 @@ func check_layout(game):
 		assert(Rect2(0,0,1280,720).encloses(r))
 
 # Koşuyu gerçek zamanı beklemeden, sabit adımlarla oynar
-func play_run(game):
-	var r = game.run()
+func play_run(game,kind):
+	var r = game.run(kind)
 	r.set_process(false)
 	var wrong_done = false
 	var steps = 0
@@ -36,8 +36,8 @@ func play_run(game):
 		var before = r.wrong
 		r.step(1.0/60)
 		wrong_done = wrong_done or r.wrong > before
-	assert(r.wrong == 1 and r.stop == r.STOPS.size() and game.air > 0)
-	print("RUN ",steps/60," sn, baloncuk ",game.air,", çarpma ",r.hits)
+	assert(r.wrong == 1 and r.stop == r.STOPS.size() and game.loot[kind] > 0)
+	print("RUN ",kind," ",steps/60," sn, toplanan ",game.loot[kind],", çarpma ",r.hits)
 	assert(game.layers.back().name == "Quiz")
 
 func run():
@@ -56,8 +56,8 @@ func run():
 	for i in 10:
 		if game.layers.back().name == "Map":
 			await check_layout(game)
-			if i == 6:
-				play_run(game)
+			if game.RUN_AT.has(i):
+				play_run(game,game.RUN_AT[i])
 			else:
 				game.quiz()
 		assert(game.stage == i and not game.friend.visible)
