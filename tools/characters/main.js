@@ -13,7 +13,8 @@ const smooth=(c,o={})=>mat(c,{bumpMap:null,...o});
 const M=(g,m,p,s)=>{const x=new T.Mesh(g,m);if(p)x.position.set(...p);if(s)x.scale.set(...s);x.castShadow=x.receiveShadow=true;return x};
 const S=(r,m,p,s)=>M(new T.SphereGeometry(r,64,48),m,p,s);
 function shape(f,r=1){const g=new T.SphereGeometry(r,200,160),p=g.attributes.position,v=V();for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);f(v);p.setXYZ(i,v.x,v.y,v.z)}g.computeVertexNormals();return g}
-const tube=(pts,r,m)=>M(new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(p=>V(...p))),50,r,16),m);
+// uçları yuvarlak kapalı boru
+const tube=(pts,r,m)=>{const t=M(new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(p=>V(...p))),50,r,16),m);t.add(S(r,m,pts[0]),S(r,m,pts[pts.length-1]));return t};
 const ray=new T.Raycaster();
 function front(b,x,y){b.updateMatrixWorld(true);ray.set(V(x,y,9),V(0,0,-1));const h=ray.intersectObject(b,true)[0];return h?h.point.z:0}
 function face(G,b,{x=0,y=0,s=1,mood='smile',gap=.3,cheek='#ff7f8c'}={}){
@@ -29,28 +30,28 @@ function face(G,b,{x=0,y=0,s=1,mood='smile',gap=.3,cheek='#ff7f8c'}={}){
  else if(mood=='o')G.add(S(.075*s,smooth('#5a1220'),[x,my-.06*s,z],[1,1.25,.4]));
  else G.add(tube([-1,-.4,.4,1].map((t,i)=>{const X=x+t*.15*s,Y=my-.05*s+(mood=='angry'?-.05*t*t:.03*Math.sin(i*3))*s;return[X,Y,front(b,X,Y)+.02]}),.026*s,blk));
 }
-function limbs(G,c,{w=.8,y=-.1,b=-.85,lx=.3,shoe='#ffffff',pose=1}={}){const m=smooth(c),sh=smooth(shoe);
- // koşu pozu
- G.add(tube([[-w,y,0],[-w-.25,y-.12,.05],[-w-.3,y+.16,.22]],.065,m),S(.125,sh,[-w-.3,y+.22,.24]));
- G.add(tube([[w,y,0],[w+.24,y-.14,0],[w+.42,y-.32,-.05]],.065,m),S(.125,sh,[w+.45,y-.36,-.05]));
- G.add(tube([[-lx,b+.12,0],[-lx-.03,b-.18,.05],[-lx-.02,b-.36,.05]],.075,m),S(.16,sh,[-lx-.04,b-.42,.14],[1,.65,1.4]));
- G.add(tube([[lx,b+.12,0],[lx+.14,b-.12,.12],[lx+.34,b-.2,-.05]],.075,m),S(.16,sh,[lx+.42,b-.2,0],[.75,1.1,1]));
+function limbs(G,c,{w=.8,y=-.1,b=-.85,lx=.3,x=0,shoe='#ffffff'}={}){const m=smooth(c),sh=smooth(shoe),L=new T.Group();L.position.x=x;G.add(L);
+ // koşu pozu; kol ve bacaklar gövdenin içinden başlar ki kopuk görünmesin
+ L.add(tube([[-w*.55,y+.05,0],[-w,y,.02],[-w-.24,y-.1,.06],[-w-.3,y+.16,.22]],.07,m),S(.135,sh,[-w-.3,y+.23,.24]));
+ L.add(tube([[w*.55,y+.05,0],[w,y,0],[w+.24,y-.14,0],[w+.42,y-.32,-.05]],.07,m),S(.135,sh,[w+.45,y-.37,-.05]));
+ L.add(tube([[-lx*.9,b+.35,0],[-lx,b+.1,0],[-lx-.03,b-.18,.05],[-lx-.02,b-.36,.05]],.08,m),S(.17,sh,[-lx-.04,b-.42,.14],[1,.65,1.4]));
+ L.add(tube([[lx*.9,b+.35,0],[lx,b+.1,0],[lx+.14,b-.12,.1],[lx+.34,b-.2,-.05]],.08,m),S(.17,sh,[lx+.42,b-.2,0],[.75,1.1,1]));
 }
 const C={
  badem(G){
   const st=(bg,cols,n)=>(g,w,h)=>{g.fillStyle=bg;g.fillRect(0,0,w,h);for(let i=0;i<n;i++){let x=rnd()*w,y=rnd()*h;const L=h*(.12+rnd()*.5);g.strokeStyle=cols[rnd()*cols.length|0];g.lineWidth=1+rnd()*3.5;g.globalAlpha=.25+rnd()*.45;g.beginPath();g.moveTo(x,y);for(let k=1;k<9;k++)g.lineTo(x+=(rnd()-.5)*7,y+L*k/8);g.stroke()}g.globalAlpha=1};
-  const map=tex(2048,1024,st('#94512a',['#6d3817','#7d421d','#b06f3e','#c08350','#5c2d12'],1500)),bump=tex(2048,1024,st('#888',['#333','#555','#bbb'],1100),false);
-  const g=shape(v=>{const y=v.y,t=(y+1)/2;const r=Math.sqrt(Math.max(0,1-y*y))||0;const w=.98*Math.pow(t,.5)*Math.pow(1-t,.72)*1.42*(1-.1*t);v.x=r?v.x/r*w:0;v.z=r?v.z/r*w*.6:0;v.y=y*1.16;v.x+=.07*t*t});
-  const b=M(g,mat('#fff',{map,bumpMap:bump,bumpScale:3,roughness:.72,clearcoat:.05,sheen:.1}));G.add(b);limbs(G,'#7d421d',{w:.58,b:-.95,lx:.2,shoe:'#ff5f57'});face(G,b,{y:-.12,s:.88,mood:'brave',gap:.27,cheek:'#f0826a'})},
+  const map=tex(2048,1024,st('#a65f32',['#7a411c','#8b4d23','#c07d48','#d0935c','#69371a'],1500)),bump=tex(2048,1024,st('#888',['#333','#555','#bbb'],1100),false);
+  const g=shape(v=>{const y=v.y,t=(y+1)/2;const r=Math.sqrt(Math.max(0,1-y*y))||0;const w=.98*Math.pow(t,.5)*Math.pow(1-t,.72)*1.56*(1-.1*t);v.x=r?v.x/r*w:0;v.z=r?v.z/r*w*.6:0;v.y=y*1.16;v.x+=.07*t*t});
+  const b=M(g,mat('#fff',{map,bumpMap:bump,bumpScale:3,roughness:.72,clearcoat:.05,sheen:.1}));G.add(b);limbs(G,'#7d421d',{w:.64,b:-.95,lx:.2,shoe:'#ff5f57'});face(G,b,{y:-.12,s:.88,mood:'brave',gap:.27,cheek:'#f0826a'})},
  oksi(G){ // O2: eşit iki atom
-  const m=smooth('#1fa2ff',{roughness:.12,clearcoat:1,clearcoatRoughness:.05}),b=S(.72,m,[-.2,-.12,.1]);G.add(b,S(.72,m,[.55,.36,-.5]));limbs(G,'#0f7fd0',{w:.72,b:-.74,lx:.28,shoe:'#ffc91f'});face(G,b,{x:-.2,y:-.04});
+  const m=smooth('#1fa2ff',{roughness:.12,clearcoat:1,clearcoatRoughness:.05}),b=S(.72,m,[-.2,-.12,.1]);G.add(b,S(.72,m,[.55,.36,-.5]));limbs(G,'#0f7fd0',{x:-.2,w:.72,b:-.74,lx:.28,shoe:'#ffc91f'});face(G,b,{x:-.2,y:-.04});
   const h=M(new T.TorusGeometry(.655,.065,16,120),smooth('#ffc91f'),[-.2,.2,.1]);h.rotation.x=Math.PI/2-.12;G.add(h)},
  karbo(G){ // CO2: doğrusal O=C=O
   const b=S(.66,mat('#5b5f73'));G.add(b);for(const k of[-1,1])G.add(S(.43,mat('#e8574f'),[k*.88,.12,-.1]));
   limbs(G,'#44485a',{w:1.15,b:-.62,lx:.24,shoe:'#a8b0c8'});face(G,b,{y:.08,s:.95,mood:'worry'})},
  alyuvar(G){
   const g=shape(v=>{const r=Math.hypot(v.x,v.y);v.z*=.36*(1-.62*Math.exp(-r*r*5.5));});
-  const b=M(g,smooth('#e3203a',{roughness:.3,clearcoat:.7}));G.add(b);limbs(G,'#b5142b',{w:.9,b:-.9,lx:.32,shoe:'#ffffff'});face(G,b,{y:.08,s:1.1,cheek:'#ff8a94'})},
+  const b=M(g,mat('#e3203a',{roughness:.6,clearcoat:.1}));G.add(b);limbs(G,'#b5142b',{w:.9,b:-.9,lx:.32,shoe:'#ffffff'});face(G,b,{y:.08,s:1.1,cheek:'#ff8a94'})},
  akyuvar(G){
   const g=shape(v=>{const n=v.clone();let k=1+.05*Math.sin(5*n.x+1)*Math.cos(5*n.y)+.05*Math.sin(6*n.z+4*n.y);v.multiplyScalar(.9*k)});
   const m=mat('#eef0ff',{sheen:1,sheenColor:new T.Color('#a99cff')});const b=M(g,m);G.add(b);for(let i=0;i<26;i++){const u=i*2.4,y=1-2*(i+.5)/26,r=Math.sqrt(1-y*y),p=V(r*Math.cos(u),y,r*Math.sin(u));if(p.z>.45)continue;G.add(S(.13,m,p.multiplyScalar(.9).toArray()))}
@@ -61,10 +62,11 @@ const C={
   const g=new T.ExtrudeGeometry(sh,{depth:.35,bevelEnabled:true,bevelSize:.17,bevelThickness:.17,bevelSegments:14});g.translate(0,0,-.17);
   const b=M(g,smooth('#ffb81c',{roughness:.2,clearcoat:1,clearcoatRoughness:.1}));G.add(b);for(let i=0;i<6;i++){const a=i*Math.PI/3;G.add(S(.17,smooth(i==1?'#ff5a4e':'#fff0c2',{roughness:.2}),[.9*Math.cos(a),.9*Math.sin(a),0]))}
   limbs(G,'#e08a00',{w:.86,y:-.12,b:-.72,lx:.28,shoe:'#ff7a3d'});face(G,b,{y:.08})},
- toz(G){
-  const g=shape(v=>{const n=v.clone();v.multiplyScalar(.74*(1+.07*Math.sin(9*n.x)*Math.sin(8*n.y+1)*Math.cos(7*n.z)))});const m=mat('#7c6a58',{roughness:.95,clearcoat:0});const b=M(g,m);G.add(b);
-  for(let i=0;i<110;i++){const u=i*2.4,y=1-2*(i+.5)/110,r=Math.sqrt(1-y*y),d=V(r*Math.cos(u),y,r*Math.sin(u));if(d.z>.62&&Math.abs(d.y)<.6)continue;const L=.22+rnd()*.22,c=M(new T.ConeGeometry(.085,L,10),mat(rnd()>.5?'#6a5846':'#96826c',{roughness:1,clearcoat:0}));c.position.copy(d).multiplyScalar(.72+L/2);c.quaternion.setFromUnitVectors(V(0,1,0),d);c.castShadow=true;G.add(c)}
-  limbs(G,'#5a4a3a',{w:.8,b:-.8,lx:.28,shoe:'#3d3128'});face(G,b,{y:.08,mood:'angry',cheek:'#a5644f'})},
+ toz(G){ // yumuşak toz yumağı
+  const cs=['#8a7a6a','#9c8c7b','#776859','#ab9c8a'].map(c=>mat(c,{roughness:1,clearcoat:0,sheen:1,sheenColor:new T.Color('#d8c8b0'),bumpScale:5}));const b=S(.72,cs[0]);G.add(b);
+  for(let i=0;i<95;i++){const u=i*2.39996,y=1-2*(i+.5)/95,r=Math.sqrt(1-y*y),d=V(r*Math.cos(u),y,r*Math.sin(u));if(d.z>.5&&Math.abs(d.y)<.62&&Math.abs(d.x)<.72)continue;G.add(S(.15+rnd()*.12,cs[rnd()*4|0],d.clone().multiplyScalar(.7).toArray()));
+   if(i%2==0){const t=V(-d.y,d.x,.3).multiplyScalar(.12*(rnd()>.5?1:-1)),P=(k,q)=>d.clone().multiplyScalar(k).add(t.clone().multiplyScalar(q)).toArray();G.add(tube([P(.8,0),P(.98,.5),P(1.1,1.3),P(1.08,2.2)],.022,smooth('#c4b49f')))}}
+  limbs(G,'#5a4a3a',{w:.85,b:-.82,lx:.28,shoe:'#3d3128'});face(G,b,{y:.08,mood:'angry',cheek:'#c0705a'})},
  mito(G){ // kesit: dış zar, matriks, kristalar
   const cap=(L,H)=>{const q=new T.Shape();q.moveTo(-L,-H);q.lineTo(L,-H);q.absarc(L,0,H,-Math.PI/2,Math.PI/2);q.lineTo(-L,H);q.absarc(-L,0,H,Math.PI/2,Math.PI*1.5);return q};
   const ex=(L,H,d,bv,z,m)=>{const g=new T.ExtrudeGeometry(cap(L,H),{depth:d,bevelEnabled:true,bevelSize:bv,bevelThickness:bv,bevelSegments:12,curveSegments:48});return M(g,m,[0,0,z])};
