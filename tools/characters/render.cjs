@@ -1,0 +1,4 @@
+const {chromium}=require('playwright'),fs=require('fs');const J=+process.env.J||4;(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});fs.mkdirSync('out',{recursive:true});
+const open=async()=>{const p=await b.newPage();p.on('pageerror',e=>console.log(e.message));p.on('console',m=>m.type()=='error'&&console.log(m.text()));await p.setContent('<body></body>');await p.addScriptTag({path:'bundle.js'});await p.waitForFunction('window.ready');return p};
+const p0=await open();const q=process.argv.length>2?process.argv.slice(2):await p0.evaluate('names');
+await Promise.all([...Array(J)].map(async(_,i)=>{const p=i?await open():p0;for(let n;n=q.shift();){try{const u=await p.evaluate(n=>draw(n),n);fs.writeFileSync('out/'+n+'.png',Buffer.from(u.split(',')[1],'base64'))}catch(e){console.log(n,e.message.slice(0,300))}}}));await b.close()})()

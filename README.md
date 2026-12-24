@@ -53,5 +53,18 @@ bir ATP daha düşer. Sıfır ATP ilerlemeyi engellemez. Solunum geçidi 8 ATP v
 - Menu → Lab (GridContainer, kapsül) → Map (silüet ve rota) → HUD + Quiz → Report.
 - Her ekran CanvasLayer → CenterContainer → PanelContainer → VBoxContainer yapısıyla başlar. game.gd etkileşimli alt düğümleri kurar.
 - HUD altındaki ColorRect ekranı bulanıklaştırır. Quiz içindeki NinePatchRect, ui.png üstündeki cam çerçeveyi kullanır. Alt üç düğme alternatif görsel olarak atlasta bulunur. Etkin düğmeler bio.tres içindeki Button, Gold, Coral ve Purple stillerini kullanır.
-- cover.png stil referansıdır. foods.png içinden icon(i) ile AtlasTexture alıp Sprite2D.texture veya Button.icon alanına ata.
+- cover.png ilk stil referansıdır, oyunda kullanılmaz. icon(0-14) foods.png içinden besinleri, icon(15-29) heroes.png içinden vücut karakterlerini AtlasTexture olarak verir. Menü team.png dosyasını gösterir.
+- game.gd içindeki CAST dizisi her geçitte yardım isteyen karakteri ve doğru yanıttan sonra katılan dostu belirler.
 - Yeni görevler için game.gd içindeki Q dizisini, durak konumlarını ve sistem eşlemesini birlikte güncelle.
+
+## Karakterleri değiştirmek
+
+30 karakterin üç boyutlu modelleri `tools/characters/main.js` ve `foods.js` dosyalarında kodla çizilir.
+Renk, biçim veya yüz değiştirdikten sonra atlasları yeniden üret (Node.js, Python ve Pillow gerekir):
+
+```sh
+cd tools/characters
+npm install
+npx playwright install chromium
+npm run build
+```

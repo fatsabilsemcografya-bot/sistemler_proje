@@ -1,6 +1,10 @@
 extends Node2D
 
 const FOOD = ["Elma","Tam buğday ekmeği","Muz","Yulaf","Makarna","Yumurta","Yoğurt","Mercimek","Balık","Badem","Zeytinyağı","Avokado","Ceviz","Tereyağı","Chia tohumu"]
+# Atlas sırası: 0-14 FOOD (foods.png), 15-29 HERO (heroes.png)
+const HERO = ["Amilaz","Pepsin","Lipaz","Su damlası","Alyuvar","Oksi","Karbo","Mitokondri","Glikoz","Üre","Akyuvar","Mikrop","Sinir sinyali","Nöron","Toz Canavarı"]
+# Her geçitte [yardım isteyen, geçit açılınca katılan dost]
+const CAST = [[1,15],[2,28],[5,16],[10,17],[14,18],[23,19],[22,20],[24,23],[26,25],[21,27]]
 const GROUPS = ["Karbonhidrat","Protein","Yağ"]
 const TINT = ["Gold","Coral","Purple"]
 const SYSTEMS = ["Sindirim","Dolaşım","Solunum","Boşaltım","Koordinasyon"]
@@ -31,6 +35,7 @@ var feedback: Label
 var stats: Label
 var go: Button
 var tube: HBoxContainer
+var friend: Control
 var layers = []
 
 func _ready():
@@ -49,17 +54,17 @@ func _ready():
 		else:
 			for j in 5:
 				var s = Sprite2D.new()
-				s.texture = icon((i*5+j+4)%15)
+				s.texture = icon((i*7+j*4)%30)
 				s.position = Vector2(70+275*j+50*i,randf_range(0,720))
-				s.scale = Vector2.ONE * i * 0.14
+				s.scale = Vector2.ONE * i * 0.13
 				s.modulate.a = 0.52
 				p.add_child(s)
 	menu()
 
 func icon(i):
 	var a = AtlasTexture.new()
-	a.atlas = preload("res://foods.png")
-	a.region = Rect2([0,318,642,956,1275][i%5],[0,315,632][i/5],315,314)
+	a.atlas = preload("res://foods.png") if i < 15 else preload("res://heroes.png")
+	a.region = Rect2(i%5*384,i%15/5*384,384,384)
 	return a
 
 func clear():
@@ -112,12 +117,26 @@ func picture(parent,tex,n):
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return v
 
+# Kartın yanında duran, hafifçe zıplayan büyük karakter
+func actor(layer,i,left):
+	var box = put(layer,VBoxContainer.new())
+	box.theme = preload("res://bio.tres")
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.position = Vector2(4 if left else 1106,250)
+	var pic = picture(box,icon(i),170)
+	label(box,FOOD[i] if i < 15 else HERO[i-15],18)
+	pic.pivot_offset = Vector2(85,170)
+	var hop = pic.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+	hop.tween_property(pic,"scale",Vector2(1.05,0.94),0.35)
+	hop.tween_property(pic,"scale",Vector2(0.97,1.05),0.35)
+	return box
+
 func menu():
 	clear()
 	var box = screen("Menu")
 	label(box,"İnsan Vücudu Macerası",42)
-	picture(box,preload("res://cover.png"),360)
-	label(box,"15 besin  •  5 sistem görevi  •  10 biyo-geçit")
+	picture(box,preload("res://team.png"),360).custom_minimum_size.x = 780
+	label(box,"15 besin  •  5 sistem görevi  •  10 biyo-geçit  •  30 karakter")
 	button(box,"Maceraya başla",lab)
 
 func lab():
@@ -136,12 +155,11 @@ func lab():
 	for i in 15:
 		var b = button(grid,FOOD[i],choose.bind(i),TINT[i/5])
 		b.icon = icon(i)
-		b.add_theme_constant_override("icon_max_width",40)
-		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		b.add_theme_constant_override("icon_max_width",80)
 		b.custom_minimum_size.x = 205
 	stats = label(box,"")
 	tube = put(put(box,PanelContainer.new()),HBoxContainer.new())
-	tube.custom_minimum_size.y = 40
+	tube.custom_minimum_size.y = 52
 	var row = put(box,HBoxContainer.new())
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	button(row,"Geri al",undo)
@@ -170,7 +188,7 @@ func refresh():
 	count_groups = [0,0,0]
 	for i in deck:
 		count_groups[i/5] += 1
-		picture(tube,icon(i),40).tooltip_text = FOOD[i]
+		picture(tube,icon(i),52).tooltip_text = FOOD[i]
 	stats.text = "%d / 15     Karbonhidrat %d  •  ATP +%d      Protein %d  •  Kalkan +%d      Yağ %d  •  Rezerv %d sn" % [deck.size(),count_groups[0],count_groups[0]*4,count_groups[1],count_groups[1],count_groups[2],count_groups[2]*5]
 	go.disabled = deck.size()!=15 or count_groups.has(0)
 	go.modulate.a = 0.45 if go.disabled else 1.0
@@ -188,7 +206,10 @@ func route():
 	clear()
 	var box = screen("Map")
 	label(box,"Vücut haritası",36)
-	silhouette(box)
+	var top = put(box,HBoxContainer.new())
+	top.alignment = BoxContainer.ALIGNMENT_CENTER
+	silhouette(top)
+	picture(top,icon(CAST[stage][0]),110)
 	for i in 5:
 		var line = ["Ağız → Yemek borusu → Mide → İnce bağırsak → Kalın bağırsak","Kalp ve damarlar","Alveoller ve mitokondri","Nefron","Bağışıklık ve sinir sistemi"][i]
 		var l = label(box,SYSTEMS[i]+"    •    "+line)
@@ -236,7 +257,7 @@ func quiz():
 	tube = put(put(inv,PanelContainer.new()),HBoxContainer.new())
 	for i in deck:
 		if stage < 4:
-			picture(tube,icon(i),47)
+			picture(tube,icon(i),56)
 		else:
 			var g = i/5
 			var mol = label(tube,["Glikoz","Amino
@@ -251,16 +272,15 @@ asidi"][g],15)
 		var beat = pulse.create_tween().set_loops()
 		beat.tween_property(pulse,"scale",Vector2.ONE*1.10,0.16)
 		beat.tween_property(pulse,"scale",Vector2.ONE,0.65)
+	actor(layers.back(),CAST[stage][0],true)
+	friend = actor(layers.back(),CAST[stage][1],false)
+	friend.hide()
 	var overlay = put(box.get_parent(),Control.new())
+	overlay.get_parent().move_child(overlay,0) # Çerçeve sorunun arkasında kalsın
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var frame = NinePatchRect.new()
 	frame.texture = preload("res://ui.png")
 	frame.region_rect = Rect2(49,54,1155,490)
-	frame.patch_margin_left = 120
-	frame.patch_margin_right = 120
-	frame.patch_margin_top = 110
-	frame.patch_margin_bottom = 110
-	frame.draw_center = false
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	overlay.add_child(frame)
 	frame.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -294,7 +314,11 @@ asidi"][g],15)
 		var options = q.slice(2,5)
 		options.shuffle()
 		for opt in options:
-			button(row,opt,answer.bind(opt),"Gold",stage==0).custom_minimum_size.x = 225
+			var b = button(row,opt,answer.bind(opt),"Gold",stage==0)
+			b.custom_minimum_size.x = 225
+			if HERO.find(opt) in [0,1,2]: # Enzimler; diğer şıklarda resim yanıtı belli ederdi
+				b.icon = icon(15+HERO.find(opt))
+				b.add_theme_constant_override("icon_max_width",64)
 	feedback = label(box,"Biyo-geçit kapalı",18)
 	feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	go = button(box,"Geçitten ilerle",advance)
@@ -325,6 +349,7 @@ func answer(value):
 	active = false
 	feedback.text = "Geçit açıldı!  "+q[5]
 	feedback.modulate = Color("68ffbd")
+	friend.show()
 	go.show()
 	go.scale.y = 0
 	bounce(go,1.0)
@@ -348,6 +373,11 @@ func report():
 	label(box,"ATP %d   •   Kalan kalkan %d   •   Rezerv %d sn" % [energy,shield,ceil(reserve)])
 	for i in 3:
 		label(box,"%s   × %d" % [GROUPS[i],count_groups[i]])
+	label(box,"Yeni dostların")
+	var row = put(box,HBoxContainer.new())
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	for c in CAST:
+		picture(row,icon(c[1]),76).tooltip_text = HERO[c[1]-15]
 	label(box,"Denge rozeti kazandın!" if count_groups == [5,5,5] else "Yeni turda her gruptan beş kart deneyebilirsin.")
 	label(box,"Gerçek öğünlerde çeşitlilik önemlidir. Kart oranları porsiyon önerisi değildir.",17)
 	button(box,"Yeni takım kur",lab)

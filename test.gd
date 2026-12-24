@@ -22,12 +22,13 @@ func run():
 	game.balanced()
 	assert(not game.go.disabled)
 	await check_layout(game)
+	assert(game.FOOD.size() == 15 and game.HERO.size() == 15 and game.CAST.size() == game.Q.size())
 	game.start()
 	for i in 10:
 		if game.layers.back().name == "Map":
 			await check_layout(game)
 			game.quiz()
-		assert(game.stage == i)
+		assert(game.stage == i and not game.friend.visible)
 		game.answer("x")
 		assert(game.active and game.combo == 0)
 		if i == 0:
@@ -38,7 +39,7 @@ func run():
 			stack.get_child(3).pressed.emit()
 		else:
 			game.answer(game.Q[i][2])
-		assert(not game.active and game.go.visible)
+		assert(not game.active and game.go.visible and game.friend.visible)
 		await check_layout(game)
 		game.go.pressed.emit()
 	await check_layout(game)
