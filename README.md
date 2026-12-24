@@ -133,3 +133,9 @@ bir ATP daha düşer. Sıfır ATP ilerlemeyi engellemez. Solunum geçidi 8 ATP v
 - HUD altındaki ColorRect ekranı bulanıklaştırır. Quiz içindeki NinePatchRect, ui.png üstündeki cam çerçeveyi kullanır. Alt üç düğme alternatif görsel olarak atlasta bulunur. Etkin düğmeler bio.tres içindeki Button, Gold, Coral ve Purple stillerini kullanır.
 - cover.png stil referansıdır. foods.png içinden icon(i) ile AtlasTexture alıp Sprite2D.texture veya Button.icon alanına ata.
 - Yeni görevler için game.gd içindeki Q dizisini, durak konumlarını ve sistem eşlemesini birlikte güncelle.
+
+## Tarayıcıda test sürümü
+
+`sh web/build.sh <çıktı klasörü>` oyunu tarayıcı için derler ve istenen parkuru doğrudan açan test sayfasını hazırlar.
+Godot 4.7.2 ve web dışa aktarma şablonları gerekir. Çıktı klasörünü bir web sunucusuyla aç.
+`web/bridge.gd` yalnızca bu derlemeye eklenir, asıl oyunu değiştirmez.
