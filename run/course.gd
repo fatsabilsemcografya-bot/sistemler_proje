@@ -143,7 +143,7 @@ func oncoming():
 	for i in SWARM[stage]:
 		var hazard := preload("res://run/hazard.gd").new()
 		add_child(hazard)
-		hazard.build(self,i%2==0)
+		hazard.build(self,(i+stage)%2==0)
 		hazards.append(hazard)
 
 func calm(distance: float):

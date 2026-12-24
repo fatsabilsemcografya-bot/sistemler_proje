@@ -66,6 +66,7 @@ var zapped := 0
 # Foods still following the runner. Null until the first course of a tour starts.
 var squad = null
 var custom_team := false
+const SQUAD_SIZE := 5
 var runner
 var dashboard
 var chosen := -1
@@ -189,7 +190,7 @@ func lab():
 	mistakes = 0
 	var box = screen("Lab")
 	label(box,"Besin Seçim Laboratuvarı",32)
-	label(box,"Her gruptan en az bir seçim yap. Tekrar serbest. Öneri 5 + 5 + 5.")
+	label(box,"İstediğin 15 besini seç. Tekrar serbest. Dengeli öneri 5 + 5 + 5.")
 	var grid = put(box,GridContainer.new())
 	grid.columns = 5
 	for i in 15:
@@ -231,11 +232,11 @@ func refresh():
 		count_groups[i/5] += 1
 		picture(tube,icon(i),40).tooltip_text = FOOD[i]
 	stats.text = "%d / 15     Karbonhidrat %d  •  ATP +%d      Protein %d  •  Kalkan +%d      Yağ %d  •  Rezerv %d sn" % [deck.size(),count_groups[0],count_groups[0]*4,count_groups[1],count_groups[1],count_groups[2],count_groups[2]*5]
-	go.disabled = deck.size()!=15 or count_groups.has(0)
+	go.disabled = deck.size()!=15
 	go.modulate.a = 0.45 if go.disabled else 1.0
 
 func start():
-	if deck.size()!=15 or count_groups.has(0):
+	if deck.size()!=15:
 		return
 	clear()
 	energy = count_groups[0]*4
@@ -342,12 +343,21 @@ func runner_kind() -> int:
 func runner_name() -> String:
 	return FOOD[chosen] if stage < FIRST_OTHER_SYSTEM else ["Alyuvar","Su damlası","Akyuvar","Sinyal"][runner_kind()-RED_CELL]
 
+func pick_squad() -> Array:
+	# Spread the few places over the whole deck, so every food group can join.
+	var rest = deck.duplicate()
+	rest.erase(chosen)
+	rest.sort()
+	var picked := []
+	for i in mini(SQUAD_SIZE,rest.size()):
+		picked.append(rest[i*rest.size()/SQUAD_SIZE])
+	return picked
+
 func begin_course():
 	clear()
 	if squad == null:
 		# Only a team built in the lab follows. Quick start runs alone.
-		squad = deck.duplicate() if custom_team else []
-		squad.erase(chosen)
+		squad = pick_squad() if custom_team else []
 	course_start = {squad=squad.duplicate(),energy=energy,oxygen=oxygen,delivered=delivered,removed=removed,caught=caught,zapped=zapped,total_collected=total_collected}
 	backdrop.hide()
 	runner = put(self,RUN_SCENE.instantiate())

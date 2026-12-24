@@ -173,7 +173,8 @@ func play_course(level: int):
 	if in_vessel or in_kidney:
 		verify(run.team.members.size()==game.squad.size() if run.team!=null else game.squad.is_empty(),"Survivors should follow")
 	else:
-		verify(run.team.members.size()==14,"Whole team should follow")
+		verify(run.team.members.size()==5 and not game.squad.has(game.chosen),"Five friends should follow")
+		verify(range(3).all(func(g): return game.squad.any(func(f): return f/5==g)),"Every food group should join")
 	var jumped := false
 	var lateral := false
 	var previous_wall_x := 0.0
@@ -497,6 +498,18 @@ func run():
 	game.choose(0)
 	game.undo()
 	verify(game.go.disabled and game.deck.is_empty(),"Lab undo failed")
+	# Fifteen cards are enough, even when they all come from one group.
+	for i in 14:
+		game.choose(6)
+	verify(game.go.disabled,"Fourteen cards should not start")
+	game.choose(6)
+	verify(not game.go.disabled,"Unbalanced team rejected")
+	game.go.pressed.emit()
+	game.go.pressed.emit()
+	await tick(4)
+	verify(game.runner!=null and game.runner.team.members.size()==5 and game.energy==0,"Unbalanced team cannot run")
+	game.abandon()
+	game.lab()
 	for i in 13:
 		game.choose(1)
 	game.choose(7)

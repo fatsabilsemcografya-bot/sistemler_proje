@@ -6,7 +6,7 @@ Godot 4.7.2 ile proje yöneticisinden `project.godot` dosyasını içe aktar ve 
 
 **Hızlı başla** ile 15 besinden birini seç veya **Kendi takımımı kur** ile laboratuvarda bir takım oluştur.
 Özel takımla oynarken yalnızca eklediğin besinlerden birini kontrol edebilirsin.
-**Kendi takımımı kur** ile oynarsan takımının geri kalanı bütün parkurlarda zıplayarak arkandan gelir. Engellere takılmaz ve seni yavaşlatmaz. Hızlı başlada tek koşarsın.
+**Kendi takımımı kur** ile oynarsan takımından 5 arkadaş bütün parkurlarda zıplayarak arkandan gelir. Engellere takılmaz ve seni yavaşlatmaz. Hızlı başlada tek koşarsın.
 Koşucunun 3B modelini gördükten sonra **Ağız parkuruna başla** düğmesine bas.
 
 ![Ağız parkurundaki avokado, ATP küreleri ve engeller](docs/parkur.png)
@@ -113,7 +113,7 @@ Uyarı miyelinli sinirde boğumdan boğuma atlar, bu yüzden sinyal miyelin kıl
 
 ![Takım avokadonun arkasında koşuyor](docs/takim.png)
 
-Takım yalnızca **Kendi takımımı kur** seçilince gelir. Koşucu dışındaki 14 besin bütün parkurlarda arkandan zıplar.
+Takım yalnızca **Kendi takımımı kur** seçilince gelir. Takımdan 5 arkadaş bütün parkurlarda arkandan zıplar.
 Dolaşım, boşaltım ve koordinasyonda düşman sana değerse önce bir arkadaşın kendini feda eder, düşman da yok olur.
 Bu üç bölümde Boşluk veya sağ tık ateş eder, E veya sol tık zıplatır. Her düşman tek atışta yok olur.
 
@@ -155,7 +155,7 @@ Canlı kaynak taraması yapılmadı. Bu özet, sağlanan tasarım belgesindeki y
 
 ## Besin laboratuvarı
 
-Her gruptan en az bir kartla 15 seçime ulaş. Tekrar seçebilir veya dengeli doldurabilirsin.
+15 kart seç. Takımın dengeli olması gerekmez, hepsi aynı gruptan da olabilir. Denge rozeti 5 + 5 + 5 seçene verilir.
 Örnek değerler 100 gramda yaklaşık gramdır ve çeşide, pişirmeye göre değişir.
 Kart tek bir besin öğesini izler. Örneğin bademin yağ miktarı protein miktarından fazladır.
 Oyun puanları gerçek ATP, süre veya porsiyon ölçümü değildir.
