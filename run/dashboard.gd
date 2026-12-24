@@ -91,7 +91,7 @@ func refresh(run, energy: int, lives := 5):
 		counter.text = "ATP  %d    •    O₂  %d" % [energy,run.oxygen]
 	if guard != null:
 		var friends: int = run.team.members.size() if run.team != null else 0
-		guard.text = "Seni koruyan takım   %d" % friends if friends>0 else "Takım bitti, tek kaldın!"
+		guard.text = "Seni koruyan takım   %d" % friends if friends>0 else "Tek başınasın!"
 		guard.modulate = Color("8effe3") if friends>0 else Color("ff9aa5")
 	hint.modulate = Color.WHITE
 	if exit_open:

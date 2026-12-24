@@ -4,6 +4,7 @@ var game
 var callbacks := []
 var runner := 11
 var picks := []
+var picked := false
 
 func _ready():
 	expose("oyunaGit",jump)
@@ -32,15 +33,17 @@ func home(_args):
 func jump(args):
 	# The first visit asks for a runner and friends. Later jumps reuse that choice.
 	game = get_tree().current_scene
-	var ready: bool = game.friends.size() == game.SQUAD_SIZE
-	if ready:
+	# The squad exists once the player has left the team screen. A choice in progress counts too.
+	if game.squad != null or not game.friends.is_empty():
+		picked = true
 		runner = game.chosen
 		picks = game.friends.duplicate()
 	var known: bool = game.ordered
 	open_tour(int(args[0]))
-	if picks.size() == game.SQUAD_SIZE:
+	if picked:
 		game.pick_runner(runner)
 		game.friends = picks.duplicate()
+		game.team_chosen = true
 		# The order is asked at the start of circulation, and once for a jump further in.
 		if game.stage == game.FIRST_OTHER_SYSTEM or (game.stage > game.FIRST_OTHER_SYSTEM and not known):
 			game.choose_order()

@@ -52,7 +52,9 @@ var delivered := 0
 var zapped := 0
 # Foods still following the runner. Null until the first course of a tour starts.
 var squad = null
-const SQUAD_SIZE := 5
+const SQUAD_SIZE := 5 # Only for the automatic choice.
+const MAX_FRIENDS := 14 # Two full rows still fit behind the runner.
+var team_chosen := false
 # Foods picked by the player. Their order is asked again before circulation starts.
 var friends := []
 var friend_buttons := {}
@@ -243,6 +245,7 @@ func start():
 	zapped = 0
 	squad = null
 	friends = []
+	team_chosen = false
 	ordered = false
 	lives = LIVES
 	science = preload("res://run/science.gd").new()
@@ -285,7 +288,7 @@ func start():
 		b.tooltip_text = FOOD[i]
 		roster_buttons[i] = b
 	pick_runner(deck.front())
-	label(box,"Klavye: WASD ve Boşluk    •    Fare: İlk tıkla koş, sonra tıkla zıpla    •    5 arkadaşın arkandan gelir",19)
+	label(box,"Klavye: WASD ve Boşluk    •    Fare: İlk tıkla koş, sonra tıkla zıpla    •    Takımın arkandan gelir",19)
 	go = button(box,"Takım arkadaşlarını seç   →",choose_friends)
 	var row_bottom = put(box,HBoxContainer.new())
 	row_bottom.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -311,20 +314,16 @@ func pick_runner(food: int):
 
 func choose_friends():
 	clear()
-	# The runner may have changed since the last visit.
-	while friends.count(chosen) > deck.count(chosen)-1:
-		friends.erase(chosen)
+	team_chosen = true
 	var box = screen("Map")
 	label(box,"Takım arkadaşlarını seç",34)
-	label(box,"Koşucun "+FOOD[chosen]+". Arkandan gelecek 5 arkadaşa tıkla.",19)
+	label(box,"Koşucun "+FOOD[chosen]+". İstediğin besinden istediğin kadar ekle, her tık bir arkadaş ekler.",19)
 	var grid = put(box,GridContainer.new())
 	grid.columns = 5
 	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	friend_buttons.clear()
 	for i in 15:
-		if deck.count(i)-int(i==chosen) < 1:
-			continue
-		var b = button(grid,FOOD[i],toggle_friend.bind(i),TINT[i/5])
+		var b = button(grid,FOOD[i],add_friend.bind(i),TINT[i/5])
 		b.icon = icon(i)
 		b.add_theme_constant_override("icon_max_width",42)
 		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
@@ -339,33 +338,39 @@ func choose_friends():
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	button(row,"Benim için seç",auto_friends,"Gold")
 	button(row,"Temizle",clear_friends,"Coral")
-	if stage < FIRST_OTHER_SYSTEM:
-		go = button(row,Q[stage][0]+" parkuruna başla",begin_course)
-	else:
-		go = button(row,"Koruma sırasını seç   →",choose_order)
+	go = button(row,"",choose_order if stage >= FIRST_OTHER_SYSTEM else begin_course)
 	refresh_friends()
 
 func ready_squad():
 	if squad == null:
-		squad = friends.duplicate() if friends.size()==SQUAD_SIZE else pick_squad()
+		if not team_chosen:
+			friends = pick_squad()
+		squad = friends.duplicate()
 
 func choose_order():
 	ready_squad()
+	if squad.size() < 2:
+		# Nothing to put in order.
+		ordered = true
+		begin_course()
+		return
 	clear()
 	order = []
+	var many: bool = squad.size() > 5
 	var box = screen("Map")
 	label(box,"Seni kim, hangi sırayla korusun?",34)
 	label(box,"Mikrop sana çarpacakken bu sıradaki arkadaşın kendini feda eder. Önce 1. olacak arkadaşına tıkla.",19)
-	var row = put(box,HBoxContainer.new())
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	var row = put(box,GridContainer.new())
+	row.columns = mini(5,squad.size())
+	row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	friend_buttons.clear()
 	for i in squad.size():
 		var b = button(row,"",toggle_order.bind(i),TINT[squad[i]/5])
 		b.icon = icon(squad[i])
-		b.add_theme_constant_override("icon_max_width",110)
+		b.add_theme_constant_override("icon_max_width",38 if many else 110)
 		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.custom_minimum_size = Vector2(205,190)
+		b.custom_minimum_size = Vector2(205,104 if many else 190)
 		friend_buttons[i] = b
 	stats = label(box,"",19)
 	var controls = put(box,HBoxContainer.new())
@@ -410,13 +415,13 @@ func confirm_order():
 	ordered = true
 	begin_course()
 
-func toggle_friend(food: int):
-	# Click again to remove. Foods that were added twice in the lab can join twice.
-	if friends.count(food) >= deck.count(food)-int(food==chosen):
-		while friends.has(food):
-			friends.erase(food)
-	elif friends.size() < SQUAD_SIZE:
+func add_friend(food: int):
+	if friends.size() < MAX_FRIENDS:
 		friends.append(food)
+	refresh_friends()
+
+func remove_friend(place: int):
+	friends.remove_at(place)
 	refresh_friends()
 
 func auto_friends():
@@ -431,16 +436,27 @@ func refresh_friends():
 	for c in tube.get_children():
 		tube.remove_child(c)
 		c.queue_free()
-	for food in friends:
-		picture(tube,icon(food),48)
+	for i in friends.size():
+		var b = put(tube,TextureButton.new())
+		b.texture_normal = icon(friends[i])
+		b.ignore_texture_size = true
+		b.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+		b.custom_minimum_size = Vector2(52,48)
+		b.tooltip_text = FOOD[friends[i]]+" takımdan çıksın"
+		b.pressed.connect(remove_friend.bind(i))
+	var full: bool = friends.size() >= MAX_FRIENDS
 	for food in friend_buttons:
 		var n: int = friends.count(food)
-		friend_buttons[food].text = FOOD[food]+(" ✓" if n==1 else (" ✓ ×%d" % n if n>1 else ""))
-		friend_buttons[food].modulate = Color.WHITE if n>0 or friends.size()<SQUAD_SIZE else Color("7f8b9a")
-	var missing: int = SQUAD_SIZE-friends.size()
-	stats.text = "Takımın hazır! Değiştirmek için seçtiğin besine yeniden tıkla." if missing==0 else "%d / %d seçildi" % [friends.size(),SQUAD_SIZE]
-	go.disabled = missing > 0
-	go.modulate.a = 0.45 if go.disabled else 1.0
+		friend_buttons[food].text = FOOD[food]+("  ×%d" % n if n>0 else "")
+		friend_buttons[food].modulate = Color("7f8b9a") if full and n==0 else Color.WHITE
+	if friends.is_empty():
+		stats.text = "Henüz kimseyi seçmedin. Böyle başlarsan tek başına koşarsın."
+	else:
+		stats.text = "Takımında %d arkadaş var%s. Çıkarmak için aşağıdaki resmine tıkla." % [friends.size()," (en fazla %d)" % MAX_FRIENDS if full else ""]
+	if stage >= FIRST_OTHER_SYSTEM and friends.size() > 1:
+		go.text = "Koruma sırasını seç   →"
+	else:
+		go.text = Q[stage][0]+" parkuruna başla"
 
 func pick_squad() -> Array:
 	# Spread the few places over the whole deck, so every food group can join.
@@ -620,7 +636,7 @@ func route():
 		label(box,"Besinin sindirildi. Şimdi bir alyuvarsın!   Akciğerde O₂ topla, vücut hücrelerine ulaştır.",20).modulate = Color("ffda74")
 		label(box,"Pıhtıdan atla   •   Kolesterol plağını dolaş   •   Kapakçık açılınca geç   •   Boşluk: antikor at   •   Tıkla veya E: zıpla",18)
 		label(box,"Takımın seni mikroplardan korur. Herkes feda olunca tek kalırsın ve 5 canın azalmaya başlar.",18).modulate = Color("ff9aa5")
-		if stage == FIRST_OTHER_SYSTEM:
+		if stage == FIRST_OTHER_SYSTEM and (squad == null or squad.size() > 1):
 			go = button(box,"Koruma sırasını seç   →",choose_order)
 		else:
 			go = button(box,Q[stage][0]+" parkuruna başla",begin_course)

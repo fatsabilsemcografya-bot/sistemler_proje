@@ -384,20 +384,33 @@ func check_order():
 
 func check_friends():
 	game.go.pressed.emit()
-	verify(game.go.disabled and not game.friend_buttons.has(11) and game.friend_buttons.size()==14,"Friend screen should offer everyone but the runner")
-	for food in [2,7,9,3,12]:
-		game.friend_buttons[food].pressed.emit()
+	verify(game.friend_buttons.size()==15 and not game.go.disabled,"Every food should be offered, also for running alone")
 	await check_layout()
-	verify(not game.go.disabled and game.tube.get_child_count()==5,"Five friends should be enough")
-	game.toggle_friend(4)
-	verify(game.friends==[2,7,9,3,12],"A sixth friend joined")
-	game.toggle_friend(3)
-	verify(game.go.disabled and game.friends==[2,7,9,12],"Clicking again should remove")
+	# The same food can join many times.
+	for i in 16:
+		game.friend_buttons[1].pressed.emit()
+	verify(game.friends.size()==14 and game.friends.count(1)==14,"One food should fill the team")
+	await check_layout()
+	# The longest names must also fit on the order screen.
+	var stage: int = game.stage
+	game.stage = 6
+	game.choose_order()
+	game.auto_order()
+	await check_layout()
+	verify(game.friend_buttons.size()==14 and not game.go.disabled,"A big team should be orderable")
+	game.stage = stage
+	game.squad = null
+	game.choose_friends()
+	game.tube.get_child(3).pressed.emit()
+	verify(game.friends.size()==13,"Clicking a picture should remove one friend")
 	game.auto_friends()
 	verify(range(3).all(func(g): return game.friends.any(func(f): return f/5==g)),"Automatic choice should cover every group")
 	game.clear_friends()
+	game.ready_squad()
+	verify(game.squad==[],"Running alone should be possible")
+	game.squad = null
 	for food in [2,7,9,12,0]:
-		game.toggle_friend(food)
+		game.friend_buttons[food].pressed.emit()
 
 func check_variety():
 	var layouts := {}
