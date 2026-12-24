@@ -4,6 +4,7 @@ signal host_ready
 signal reached_gate
 signal crossed_gate
 signal collected
+signal polluted
 signal pause_requested
 
 enum State { RUNNING, BLOCKED, QUESTION, EXIT, FINISHED }
@@ -171,6 +172,12 @@ func update_pickups():
 			continue
 		token.rotation.y = 0.56*sin(clock*3.3+token.position.z)
 		if token.position.distance_squared_to(player.position+Vector3.UP*0.85)<1.04:
+			if course.is_waste(token):
+				# Urea must stay in the tubule. Touching it only costs a point.
+				token.hide()
+				chirp(300,150,0.15)
+				polluted.emit()
+				continue
 			if course.stage == course.TISSUE:
 				# Delivery needs cargo from the lungs.
 				if oxygen == 0:

@@ -4,6 +4,8 @@ var game
 var callbacks := []
 
 func _ready():
+	# Browsers offer no system fonts to Godot, so arrows need a small bundled one.
+	ThemeDB.fallback_font.fallbacks = [load("res://semboller.ttf")]
 	expose("oyunaGit",jump)
 	expose("oyunTusu",press)
 	expose("oyunMenu",home)
@@ -30,7 +32,9 @@ func jump(args):
 	reset()
 	game.quick_start()
 	game.pick_runner(11)
-	game.stage = clampi(int(args[0]),0,game.RUN_STAGES-1)
+	game.stage = int(args[0])
+	if not game.is_course(game.stage):
+		game.stage = 0
 	# Courses after the lungs start with cargo so delivery can be tried directly.
 	game.oxygen = 8 if game.stage > game.LUNGS-3 else 0
 	game.begin_course()

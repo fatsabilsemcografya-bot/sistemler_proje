@@ -4,7 +4,7 @@ var game
 var failures := 0
 var seen := {}
 var hosts := [0,0,0]
-var expected_route := ["Ağız","Yutak","Yemek borusu","Mide","İnce bağırsak","Kalın bağırsak","Sağ kalp","Akciğer kılcalları","Sol kalp ve aort","Vücut kılcalları"]
+var expected_route := ["Ağız","Yutak","Yemek borusu","Mide","İnce bağırsak","Kalın bağırsak","Sağ kalp","Akciğer kılcalları","Sol kalp ve aort","Vücut kılcalları","Bowman kapsülü","Nefron kanalcığı","Üreter","Mesane ve üretra"]
 
 func _initialize():
 	call_deferred("run")
@@ -120,19 +120,22 @@ func solve_encounter(run):
 		stop()
 		verify(run.player.position.z>before.z,"Cannot backtrack after a challenge")
 
-func play_course(index: int):
+func play_course(level: int):
 	var run = game.runner
+	# The respiration question sits between the last vessel and the first kidney course.
+	var index: int = level if level<10 else level-1
+	verify(run.course.stage==index,"Wrong course")
 	var track = run.course.TRACKS[index]
-	verify(run.course.finish==(98+14*index if index<6 else [112,112,126,126][index-6]),"Course length")
+	verify(run.course.finish==(98+14*index if index<6 else [112,112,126,126][(index-6)%4]),"Course length")
 	for j in range(1,track.size()):
 		verify(track[j][0]-track[j-1][0]>=12,"Obstacles too close")
-	verify(run.course.stops.size()==[1,1,1,2,2,2,0,0,0,0][index],"Missing stops")
-	verify(game.Q[index][0] == expected_route[index],"Wrong stop")
+	verify(run.course.stops.size()==[1,1,1,2,2,2,0,0,0,0,0,0,0,0][index],"Missing stops")
+	verify(game.Q[level][0] == expected_route[index],"Wrong stop")
 	verify(run.course.door.collision_layer != 0,"Gate initially open")
 	verify(game.chosen == 11 and run.mascot.torso.get_child_count()>0,"Lost runner")
 	game.quiz()
 	game.advance()
-	verify(not game.active and game.stage==index,"Bypassed track")
+	verify(not game.active and game.stage==level,"Bypassed track")
 	await tick(3)
 	if index==0:
 		key("run_up",true)
@@ -143,9 +146,17 @@ func play_course(index: int):
 		await tick(8)
 		verify(is_equal_approx(before,run.distance),"Pause failed")
 		game.toggle_pause()
-	var in_vessel: bool = index>=run.course.FIRST_VESSEL
+	var in_kidney: bool = index>=run.course.FIRST_KIDNEY
+	var in_vessel: bool = index>=run.course.FIRST_VESSEL and not in_kidney
+	var removed_before: int = game.removed
 	var energy_before: int = game.energy
 	var oxygen_before: int = game.oxygen
+	if in_kidney:
+		verify(run.mascot.cell_parts.is_empty(),"Runner should be a water drop")
+		await check_valve(run)
+	if index==run.course.TUBULE:
+		check_urea(run)
+		energy_before = game.energy
 	if in_vessel:
 		verify(run.mascot.cell_parts.size()==2,"Runner should be a red blood cell")
 		await check_valve(run)
@@ -199,7 +210,22 @@ func play_course(index: int):
 	elif index==run.course.TISSUE:
 		verify(game.oxygen==oxygen_before-run.collected_count and game.oxygen>=0,"Oxygen not delivered")
 		verify(game.energy==energy_before+2*run.collected_count and game.delivered==run.collected_count,"Cells made no ATP")
+	elif index>=run.course.URETER:
+		verify(game.removed==removed_before+run.collected_count and game.energy==energy_before,"Urea not carried out")
+	elif index==run.course.CAPSULE:
+		verify(game.energy==energy_before+run.collected_count,"Filtrate gave no points")
 	print(expected_route[index],"  distance=",run.distance,"  pickups=",run.collected_count)
+
+func check_urea(run):
+	# Urea costs one point, never blocks the runner and does not count as collected.
+	var waste = run.course.pickups.filter(func(t): return run.course.is_waste(t))
+	verify(waste.size()==7 and run.course.useful_count()==run.course.pickups.size()-7,"Missing urea")
+	var home = waste[0].position
+	var before: int = game.energy
+	waste[0].position = run.player.position+Vector3.UP*0.85
+	run.update_pickups()
+	verify(not waste[0].visible and run.collected_count==0 and game.energy==maxi(0,before-1),"Urea has no effect")
+	waste[0].position = home
 
 func check_valve(run):
 	# Sample whole beats far from the runner, then return the clock to its start.
@@ -257,7 +283,7 @@ func solve(index: int):
 	verify(not game.active and game.solved and game.go.visible,"Correct answer ignored")
 	await check_layout()
 	game.go.pressed.emit()
-	if index<10:
+	if game.is_course(index):
 		verify(game.stage==index and game.runner.course.door.collision_layer==0,"Must exit through open gate")
 		key("run_up",true)
 		for frame in 65:
@@ -301,18 +327,24 @@ func run():
 			game.quiz()
 			verify(not game.active,"Quiz opened before the run")
 			game.go.pressed.emit()
-		if i < 10:
+		if i == 11:
+			verify(game.runner==null and game.layers.back().name=="Map","Excretion needs an introduction")
+			await check_layout()
+			game.quiz()
+			verify(not game.active,"Quiz opened before the kidney run")
+			game.go.pressed.emit()
+		if game.is_course(i):
 			await play_course(i)
 			if not game.active:
 				quit(1)
 				return
-		elif i<13:
+		elif i<game.Q.size()-1:
 			await check_layout()
 			game.quiz()
 		verify(game.stage==i,"Wrong index")
 		await solve(i)
 	await check_layout()
-	verify(game.layers.back().name=="Report" and game.mistakes==23 and game.cleared_guards==9 and hosts==[3,3,3],"Incorrect report")
+	verify(game.layers.back().name=="Report" and game.mistakes==26 and game.cleared_guards==9 and hosts==[3,3,3],"Incorrect report")
 	game.menu()
 	game.quick_start()
 	game.go.pressed.emit()

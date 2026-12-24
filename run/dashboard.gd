@@ -47,7 +47,7 @@ func setup(stage: int, name_of_stage: String, img: Texture2D, food: String):
 	panel(Vector2(0.5,0),Vector2(-258,20),Vector2(516,82)).add_child(middle)
 	var row := HBoxContainer.new()
 	middle.add_child(row)
-	text(row,"SİNDİRİM    %02d / 06" % (stage+1) if stage<6 else "DOLAŞIM    %02d / 04" % (stage-5),17,"8effe3")
+	text(row,"SİNDİRİM    %02d / 06" % (stage+1) if stage<6 else ("DOLAŞIM    %02d / 04" % (stage-5) if stage<10 else "BOŞALTIM    %02d / 04" % (stage-9)),17,"8effe3")
 	meters = text(row,"",17)
 	meters.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	meters.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -62,10 +62,13 @@ func refresh(run, energy: int):
 	var exit_open: bool = run.state == run.State.EXIT
 	progress.value = 100.0*run.distance/run.course.finish
 	meters.text = "KAPI AÇIK" if exit_open else "Geçide %d m" % ceil(run.course.finish-run.distance)
-	counter.text = "ATP  %d    •    Küre  %d / %d" % [energy,run.collected_count,run.course.pickups.size()]
-	var vessel: bool = run.course.stage >= run.course.FIRST_VESSEL
+	counter.text = "ATP  %d    •    Küre  %d / %d" % [energy,run.collected_count,run.course.useful_count()]
+	var kidney: bool = run.course.stage >= run.course.FIRST_KIDNEY
+	var vessel: bool = run.course.stage >= run.course.FIRST_VESSEL and not kidney
 	if vessel:
 		counter.text = "ATP  %d    •    O₂  %d" % [energy,run.oxygen]
+	elif kidney:
+		counter.text = "ATP  %d    •    %s  %d / %d" % [energy,["Su","Kana","Üre","Üre"][run.course.stage-run.course.FIRST_KIDNEY],run.collected_count,run.course.useful_count()]
 	hint.modulate = Color.WHITE
 	if exit_open:
 		hint.text = "Doğru cevap!   •   W veya ↑ ile yeşil kapıdan geç."
@@ -76,6 +79,8 @@ func refresh(run, energy: int):
 		hint.text = "Mavi O₂ moleküllerini topla. Alveolden kana oksijen geçiyor."
 	elif run.course.stage == run.course.TISSUE:
 		hint.text = "Mor çekirdekli hücrelere O₂ ulaştır. Hücre onunla ATP üretir." if run.oxygen>0 else "Taşıdığın O₂ bitti. Kalbe dönmek için geçide koş."
+	elif kidney:
+		hint.text = ["Kandan süzülen su damlalarını topla. Alyuvarlar bu süzgeçten geçemez.","Glikoz, su ve amino asidi topla, kana dönsün. Mor üreye dokunma.","Şimdi üreyi topla. Kas dalgaları seni mesaneye taşıyor.","Üreyi topla ve üretraya götür. Vücut bu atıktan kurtulacak."][run.course.stage-run.course.FIRST_KIDNEY]
 	for obstacle in run.course.barriers:
 		var ahead: float = -obstacle.position.z-run.distance
 		if ahead < -0.5 or ahead > 10.0:
@@ -83,15 +88,17 @@ func refresh(run, energy: int):
 		var kind: int = obstacle.get_meta("kind")
 		if kind == run.course.VALVE:
 			hint.text = "Kapakçık   •   Kalp atışıyla açılınca geç, ardından kapanır"
+			if kidney:
+				hint.text = {run.course.CAPSULE:"Süzme aralığı   •   Açılınca geç",run.course.URETER:"Kasılan duvar   •   Kas gevşeyip açılınca geç",run.course.BLADDER:"Büzgen kas   •   Gevşeyip açılınca üretraya geç"}[run.course.stage]
 			hint.modulate = Color("9dffd9")
 		elif kind == run.course.MOVING:
-			hint.text = "Mikrop yaklaşıyor   •   Genişleyen boşluktan geç" if vessel else "Hareketli duvar   •   Genişleyen boşluktan geç"
-			hint.modulate = Color("c9ff8f") if vessel else Color("ecbdff")
+			hint.text = "Mikrop yaklaşıyor   •   Genişleyen boşluktan geç" if vessel or kidney else "Hareketli duvar   •   Genişleyen boşluktan geç"
+			hint.modulate = Color("c9ff8f") if vessel or kidney else Color("ecbdff")
 		elif kind == 0:
-			hint.text = ("Pıhtı" if vessel else "Turuncu engel")+"   •   Koşarken BOŞLUK ile zıpla"
+			hint.text = ("Pıhtı" if vessel else ("Böbrek taşı" if kidney else "Turuncu engel"))+"   •   Koşarken BOŞLUK ile zıpla"
 			hint.modulate = Color("ffdb75")
 		else:
 			var direction := "sağdan geç  (D / →)" if kind == 1 else "soldan geç  (A / ←)"
-			hint.text = ("Kolesterol plağı" if vessel else "Mavi duvar")+"   •   "+direction
+			hint.text = ("Kolesterol plağı" if vessel else ("Tuz kristalleri" if kidney else "Mavi duvar"))+"   •   "+direction
 			hint.modulate = Color("ffe28a") if vessel else Color("7af5ff")
 		break

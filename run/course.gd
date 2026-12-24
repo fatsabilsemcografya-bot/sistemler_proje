@@ -7,7 +7,9 @@ const PALETTES = [
 	["391747","c6669e","a94e89"], ["801438","ff9461","dc5355"],
 	["6c2042","ffac7f","d96469"], ["3f1d57","ed81a2","b65586"],
 	["3a0f33","b8476b","93305a"], ["4a2352","ffb3bd","c9617f"],
-	["6e0f1e","ff6a55","d63a3f"], ["52203a","f59a8c","bf4f63"]
+	["6e0f1e","ff6a55","d63a3f"], ["52203a","f59a8c","bf4f63"],
+	["4b1230","f0647c","b93a5c"], ["6b2f12","ffb070","d9793f"],
+	["5a1f3c","ff9d8f","cf5f6b"], ["6a3b0a","ffc766","dd9a34"]
 ]
 # [distance, opening] with jumps, left/right openings or a moving centre wall.
 const MOVING := 2
@@ -16,6 +18,11 @@ const VALVE := 3
 const FIRST_VESSEL := 6
 const LUNG := 7
 const TISSUE := 9
+const FIRST_KIDNEY := 10
+const CAPSULE := 10
+const TUBULE := 11
+const URETER := 12
+const BLADDER := 13
 const TRACKS = [
 	[[14,0],[28,1],[42,0],[56,-1],[70,1],[84,0]],
 	[[14,-1],[27,0],[42,1],[56,MOVING],[70,0],[85,-1],[98,0]],
@@ -26,9 +33,13 @@ const TRACKS = [
 	[[14,0],[28,1],[42,VALVE],[56,0],[70,MOVING],[84,-1],[98,VALVE]],
 	[[14,-1],[28,MOVING],[42,0],[56,1],[70,0],[84,MOVING],[98,-1]],
 	[[14,1],[28,VALVE],[42,0],[56,MOVING],[70,VALVE],[84,-1],[98,0],[112,1]],
-	[[14,0],[28,-1],[42,MOVING],[56,0],[70,1],[84,VALVE],[98,MOVING],[112,0]]
+	[[14,0],[28,-1],[42,MOVING],[56,0],[70,1],[84,VALVE],[98,MOVING],[112,0]],
+	[[14,0],[28,VALVE],[42,-1],[56,0],[70,VALVE],[84,1],[98,MOVING]],
+	[[14,1],[28,0],[42,-1],[56,MOVING],[70,0],[84,1],[98,-1]],
+	[[14,VALVE],[28,0],[42,1],[56,VALVE],[70,MOVING],[84,0],[98,VALVE],[112,-1]],
+	[[14,-1],[28,MOVING],[42,0],[56,1],[70,MOVING],[84,0],[98,-1],[112,VALVE]]
 ]
-const ENCOUNTERS = [1,1,1,2,2,2,0,0,0,0]
+const ENCOUNTERS = [1,1,1,2,2,2,0,0,0,0,0,0,0,0]
 var stops: Array[float] = []
 var moving_walls: Array[AnimatableBody3D] = []
 var clots: Array[PhysicsBody3D] = []
@@ -53,7 +64,7 @@ func point(x: float, y: float, d: float) -> Vector3:
 
 func build(index: int):
 	stage = index
-	level = stage if stage<FIRST_VESSEL else stage-4
+	level = stage if stage<FIRST_VESSEL else (stage-4 if stage<FIRST_KIDNEY else stage-8)
 	rng.seed = stage + 577
 	var track = TRACKS[stage]
 	finish = track.back()[0] + 14.0
@@ -81,6 +92,15 @@ func build(index: int):
 		# Gas exchange happens all along the capillaries.
 		for i in track.size():
 			pickup(point([-1.9,1.9][i%2],0.89,track[i][0]+7.0))
+	elif stage >= TUBULE:
+		for i in track.size():
+			var side: float = [-1.9,1.9][i%2]
+			if stage == TUBULE:
+				# Reabsorption: one useful molecule, one waste molecule to leave alone.
+				pickup(point(side,0.89,track[i][0]+6.0))
+				pickup(point(-side,0.89,track[i][0]+6.0),UREA)
+			else:
+				pickup(point(side,0.89,track[i][0]+7.0))
 	pickup(point(0,0.89,4))
 	pickup(point(0,0.89,finish-6))
 	gate()
@@ -143,7 +163,7 @@ func surface(tunnel: bool):
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var segments := 56 if tunnel else 2
-	var radius: float = [7.6,6.5,6.1,10.0,7.7,7.1,8.4,6.6,7.6,6.6][stage]
+	var radius: float = [7.6,6.5,6.1,10.0,7.7,7.1,8.4,6.6,7.6,6.6,8.0,6.6,6.3,10.0][stage]
 	for row in range(-18,int(finish+20)*2):
 		var d := row/2.0
 		for j in segments+1:
@@ -167,7 +187,7 @@ func surface(tunnel: bool):
 		mat.shader = preload("res://run/tissue.gdshader")
 		mat.set_shader_parameter("shadow_color",Color(PALETTES[stage][0]))
 		mat.set_shader_parameter("lit_color",Color(PALETTES[stage][1]))
-		mat.set_shader_parameter("folds",[0.5,1.6,2.1,0.75,1.15,1.8,0.8,1.3,1.0,1.4][stage])
+		mat.set_shader_parameter("folds",[0.5,1.6,2.1,0.75,1.15,1.8,0.8,1.3,1.0,1.4,1.2,1.7,2.1,0.7][stage])
 		mat.set_shader_parameter("drift",2.6 if stage==2 else (1.7 if stage>=FIRST_VESSEL else 0.0))
 	else:
 		mat.shader = preload("res://run/road.gdshader")
@@ -229,12 +249,36 @@ func scenery():
 					art.ball(self,point(side*4.72,2.0,d),Vector3(0.6,0.85,0.8),"7446a6")
 					if d%8 == 0:
 						drifting_cell(side,d)
+				CAPSULE:
+					# Looping capillaries of the glomerulus surround the capsule.
+					for j in 2:
+						var loop := art.ring(self,point(side*rng.randf_range(5.2,6.4),rng.randf_range(1.2,4.6),d+j),Vector3(1.5,3.4,1.5),["d8283f","a81a35"][j])
+						loop.rotation = Vector3(rng.randf_range(0.6,1.7),rng.randf_range(-0.7,0.7),0)
+					art.ball(self,point(side*4.8,2.1,d),Vector3(0.9,0.75,0.9),"c79be8")
+				TUBULE:
+					# Cuboidal cells with a nucleus and a brush border.
+					art.ball(self,point(side*5.6,2.0,d),Vector3(2.2,3.0,2.1),"ffb37d" if d%4 else "f79a63")
+					art.ball(self,point(side*4.75,2.2,d),Vector3(0.5,0.8,0.8),"8a4a9e")
+					for j in 4:
+						art.ball(self,point(side*4.5,0.7+j*0.95,d+0.8),Vector3(0.85,0.16,0.16),"ffe0b8")
+					if d%8 == 0 and side == 1:
+						# A capillary wraps the tubule and takes the useful molecules back.
+						art.ring(self,point(0,2.35,d),Vector3(5.9,3.0,5.2),"d8283f").rotation.x = PI/2
+				URETER:
+					if side == 1:
+						art.ring(self,point(0,2.35,d),Vector3(6.1,8.1,5.3),["e8758a","f79a92"][(d/2)%2]).rotation.x = PI/2
+				BLADDER:
+					for j in 2:
+						art.ball(self,point(side*rng.randf_range(5.6,8.0),rng.randf_range(0.6,5.5),d+j),Vector3(2.6,1.3,3.2),["ff9f8a","ffb98f"][j])
 			if d%4 == 0:
 				art.ball(self,point(side*4.74,rng.randf_range(2.4,5.66),d),Vector3.ONE*0.12,"+ffe1b0")
 	if stage == 0 or stage == 1:
 		art.ball(self,point(0,7.7,finish),Vector3(1.5,4.3,1.52),"ee476b")
 	if stage == 3:
 		art.block(self,Vector3(0,-0.13,-finish/2),Vector3(24,0.12,finish+18),"ffaf1d")
+
+	if stage == BLADDER:
+		art.block(self,Vector3(0,-0.13,-finish/2),Vector3(24,0.12,finish+18),"f6cf3a")
 
 func solid(parent: Node3D, at: Vector3, dimensions: Vector3, moving := false) -> PhysicsBody3D:
 	var body: PhysicsBody3D
@@ -269,6 +313,23 @@ func arrows(obstacle: Node3D, width: float, turn: float, depth: float, tint := "
 		obstacle.add_child(arrow)
 		for sign_x in [-1,1]:
 			art.block(arrow,Vector3(sign_x*0.18,0,0),Vector3(0.55,0.15,0.05),tint).rotation.z = -sign_x*0.69
+
+func kidney_barrier(obstacle: PhysicsBody3D, lane: int, width: float, h: float):
+	if lane == 0:
+		# Kidney stones: jagged brown crystals across the floor.
+		art.block(obstacle,Vector3.ZERO,Vector3(width,h*0.8,0.6),"6b4a22")
+		for i in 13:
+			var stone := art.block(obstacle,Vector3((i-6)*width/13.5,0.06*sin(i*2.7),0.05),Vector3(0.72,h*0.78,0.72),["b98a45","d9ad5f","96692f"][i%3])
+			stone.rotation = Vector3(0.5*sin(i*1.9),i*0.9,0.45*cos(i*2.3))
+		arrows(obstacle,width,0,0.62)
+	else:
+		# Salt crystals narrow one side of the tube.
+		art.block(obstacle,Vector3.ZERO,Vector3(width*0.97,h*0.94,0.5),"5f93b8")
+		for i in 7:
+			for j in 4:
+				var crystal := art.block(obstacle,Vector3((i-3)*width/7.2,(j-1.5)*h/4.1,0.05),Vector3.ONE*0.62,["e9f7ff","bfe3f5","d6eefb"][(i+2*j)%3])
+				crystal.rotation = Vector3(i*0.7,j*0.9,(i+j)*0.5)
+		arrows(obstacle,width,-lane*PI/2,0.66,"+12385a")
 
 func vessel_barrier(obstacle: PhysicsBody3D, lane: int, width: float, h: float):
 	if lane == 0:
@@ -333,7 +394,10 @@ func barrier(distance: int, lane: int):
 	obstacle.set_meta("kind",lane)
 	barriers.append(obstacle)
 	if stage >= FIRST_VESSEL:
-		vessel_barrier(obstacle,lane,width,h)
+		if stage >= FIRST_KIDNEY and not moving:
+			kidney_barrier(obstacle,lane,width,h)
+		else:
+			vessel_barrier(obstacle,lane,width,h)
 		return
 	var paint := "ff8c26" if jump else "087ab1"
 	var trim := "+ffdf61" if jump else "+46f6f8"
@@ -365,11 +429,53 @@ func barrier(distance: int, lane: int):
 			var mark := art.block(arrow,Vector3(sign_x*0.18,0,0),Vector3(0.55,0.15,0.04),"+fff8d4")
 			mark.rotation.z = -sign_x*0.69
 
-func pickup(at: Vector3):
+const UREA := "Üre"
+const REABSORBED = ["Glikoz","Su","Amino asit"]
+
+func molecule(token: Node3D, id: String):
+	token.set_meta("id",id)
+	match id:
+		"Su":
+			art.ball(token,Vector3(0,-0.04,0),Vector3.ONE*0.5,"37b6ff")
+			art.ball(token,Vector3(0,0.2,0),Vector3(0.24,0.4,0.24),"37b6ff")
+			art.ball(token,Vector3(-0.09,0.03,0.21),Vector3.ONE*0.1,"+e9fbff")
+		"Glikoz":
+			for i in 6:
+				art.ball(token,Vector3(cos(i*TAU/6),sin(i*TAU/6),0)*0.21,Vector3.ONE*0.24,"ffc21c")
+		"Amino asit":
+			for i in 3:
+				art.ball(token,Vector3((i-1)*0.24,0.09*(i%2),0),Vector3.ONE*[0.27,0.36,0.27][i],"ff7f6b")
+		UREA:
+			art.ball(token,Vector3.ZERO,Vector3.ONE*0.42,"8f4fd6")
+			for i in 8:
+				art.ball(token,Vector3(cos(i*TAU/8),sin(i*TAU/8),0)*0.24,Vector3.ONE*0.17,"c49bff")
+	var tag := Label3D.new()
+	tag.text = id
+	tag.font_size = 44
+	tag.outline_size = 14
+	tag.pixel_size = 0.0062
+	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	tag.outline_modulate = Color("2a1230")
+	tag.modulate = Color("e0c8ff") if id == UREA else Color.WHITE
+	tag.position.y = 0.58
+	token.add_child(tag)
+
+func is_waste(token: Node3D) -> bool:
+	return stage == TUBULE and token.get_meta("id") == UREA
+
+func useful_count() -> int:
+	return pickups.filter(func(t): return not is_waste(t)).size()
+
+func pickup(at: Vector3, id := ""):
 	var token := Node3D.new()
 	token.position = at
 	add_child(token)
 	pickups.append(token)
+	if stage >= FIRST_KIDNEY:
+		if id == "":
+			id = "Su" if stage == CAPSULE else (REABSORBED[pickups.size()%3] if stage == TUBULE else UREA)
+		molecule(token,id)
+		return
 	if stage == LUNG:
 		# Two joined atoms make one oxygen molecule.
 		for side in [-1,1]:
