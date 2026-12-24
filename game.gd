@@ -49,6 +49,7 @@ var lives := LIVES
 var course_start := {}
 var oxygen := 0
 var delivered := 0
+var zapped := 0
 var runner
 var dashboard
 var chosen := -1
@@ -230,6 +231,7 @@ func start():
 	cleared_guards = 0
 	oxygen = 0
 	delivered = 0
+	zapped = 0
 	lives = LIVES
 	science = preload("res://run/science.gd").new()
 	var box = screen("Map")
@@ -297,7 +299,7 @@ func pick_runner(food: int):
 
 func begin_course():
 	clear()
-	course_start = {energy=energy,oxygen=oxygen,delivered=delivered,total_collected=total_collected}
+	course_start = {energy=energy,oxygen=oxygen,delivered=delivered,zapped=zapped,total_collected=total_collected}
 	backdrop.hide()
 	runner = put(self,RUN_SCENE.instantiate())
 	runner.start(stage,chosen if stage<FIRST_OTHER_SYSTEM else RED_CELL,oxygen)
@@ -308,6 +310,7 @@ func begin_course():
 	runner.pause_requested.connect(toggle_pause)
 	runner.hurt.connect(lose_life)
 	runner.fell.connect(after_fall)
+	runner.zapped.connect(func(): zapped += 1)
 	show_dashboard()
 
 func lose_life():
@@ -322,7 +325,7 @@ func after_fall():
 	var box = screen("Menu")
 	label(box,"Canların bitti",40)
 	label(box,"Alyuvar "+Q[stage][0]+" parkurunda kaldı.",22)
-	label(box,"Karşıdan gelenlerden yana kaç. Mikrop uzaklaşınca boş taraftan geç.",18)
+	label(box,"Mikroplara Boşluk tuşuyla ateş et veya yanlarından geç.",18)
 	go = button(box,"Parkuru 5 canla yeniden dene",retry_course)
 	button(box,"Turu bitir ve menüye dön",abandon,"Coral")
 
@@ -405,13 +408,13 @@ func toggle_pause():
 		clear()
 		var box = screen("Menu")
 		label(box,"Mola  •  "+Q[stage][0],32)
-		label(box,"Klavye:  WASD / Yön tuşları ile koş, Boşluk ile zıpla")
+		label(box,"Klavye:  WASD / Yön tuşları ile koş, "+("Boşluk ile zıpla" if stage<FIRST_OTHER_SYSTEM else "E ile zıpla, Boşluk ile ateş et"))
 		label(box,"Fare:  İlk tıkla koş, sonra tıkla zıpla. İmleç yön verir, en alta indirince durur")
 		if stage < FIRST_OTHER_SYSTEM:
 			label(box,"Turuncu engelden atla. Mavi duvarı dolaş. Mor duvarın hareketini izle.",18)
 			label(box,"Bir fen nöbetçisi yolunu keserse sorusunu yanıtla.",18)
 		else:
-			label(box,"Pıhtıdan atla. Kolesterol plağını dolaş. Mikroba ve karşıdan gelenlere değme.",18)
+			label(box,"Pıhtıdan atla. Kolesterol plağını dolaş. Mikroplara değme, ateş et.",18)
 			label(box,"Kapakçık kalp atışıyla açılınca geç.",18)
 		button(box,"Devam et   (Esc)",toggle_pause)
 		button(box,"Turu bitir ve menüye dön",abandon,"Coral")
@@ -456,7 +459,7 @@ func route():
 	if stage < RUN_STAGES:
 		label(box,"Besinin sindirildi. Şimdi bir alyuvarsın!   Akciğerde O₂ topla, vücut hücrelerine ulaştır.",20).modulate = Color("ffda74")
 		label(box,"Pıhtıdan atla   •   Kolesterol plağını dolaş   •   Kapakçık açılınca geç",18)
-		label(box,"5 canın var! Mikroba veya karşıdan gelen pıhtı ve virüse değersen bir can kaybedersin.",18).modulate = Color("ff9aa5")
+		label(box,"5 canın var! Mikroba değme.   Boşluk: antikor at   •   Tıkla veya E: zıpla",18).modulate = Color("ff9aa5")
 		go = button(box,Q[stage][0]+" parkuruna başla",begin_course)
 	else:
 		go = button(box,Q[stage][0]+" geçidine gir",quiz)
@@ -636,6 +639,7 @@ func report():
 	label(box,"Fen nöbetçileri   •   %d / 9 soru çözüldü   •   Hücrelere ulaşan O₂   %d" % [cleared_guards,delivered])
 	label(box,"%d / %d geçit açıldı    •    %d tekrar    •    En iyi kombo ×%d" % [Q.size(),Q.size(),mistakes,best])
 	label(box,"ATP %d   •   Kalan kalkan %d   •   Rezerv %d sn" % [energy,shield,ceil(reserve)])
+	label(box,"Antikorla durdurulan mikrop   •   %d      (Antikorları akyuvarlar üretir.)" % zapped)
 	for i in 3:
 		label(box,"%s   × %d" % [GROUPS[i],count_groups[i]])
 	label(box,"Denge rozeti kazandın!" if count_groups == [5,5,5] else "Yeni turda her gruptan beş kart deneyebilirsin.")

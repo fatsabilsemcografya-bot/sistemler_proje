@@ -91,7 +91,7 @@ func refresh(run, energy: int, lives := 5):
 		hint.text = "Doğru cevap!   •   Yeşil kapıdan koşarak geç."
 		hint.modulate = Color("7bffcb")
 		return
-	hint.text = "Fare: Tıkla, zıpla   •   İmleci en alta indir, dur" if run.mouse_run else "Koşmak için ekrana tıkla veya WASD tuşlarını kullan"
+	hint.text = "Boşluk: Ateş   •   Tıkla veya E: Zıpla   •   İmleç en altta: Dur" if vessel and run.mouse_run else "Fare: Tıkla, zıpla   •   İmleci en alta indir, dur" if run.mouse_run else "Koşmak için ekrana tıkla veya WASD tuşlarını kullan"
 	var controls_first: bool = run.distance<3.0 or (run.player.velocity.length()<0.3 and not run.mouse_run)
 	if controls_first:
 		pass
@@ -100,8 +100,8 @@ func refresh(run, energy: int, lives := 5):
 	elif run.course.stage == run.course.TISSUE:
 		hint.text = "Mor çekirdekli hücrelere O₂ ulaştır. Hücre onunla ATP üretir." if run.oxygen>0 else "Taşıdığın O₂ bitti. Kalbe dönmek için geçide koş."
 	for hazard in run.course.hazards:
-		if hazard.active and hazard.distance>run.distance and hazard.distance<run.distance+11:
-			hint.text = "Karşıdan geliyor!   •   Yana kaç, değersen can kaybedersin"
+		if hazard.active and hazard.distance>run.distance and hazard.distance<run.distance+15:
+			hint.text = "Mikrop geliyor!   •   BOŞLUK ile ateş et veya yana kaç"
 			hint.modulate = Color("ff9aa5")
 			return
 	for obstacle in run.course.barriers:
@@ -113,10 +113,10 @@ func refresh(run, energy: int, lives := 5):
 			hint.text = "Kapakçık   •   Kalp atışıyla açılınca geç, ardından kapanır"
 			hint.modulate = Color("9dffd9")
 		elif kind == run.course.MOVING:
-			hint.text = "Mikrop   •   Dokunma! Uzaklaşınca boş taraftan geç" if vessel else "Hareketli duvar   •   Genişleyen boşluktan geç"
+			hint.text = "Mikrop   •   Dokunma! BOŞLUK ile ateş et" if vessel else "Hareketli duvar   •   Genişleyen boşluktan geç"
 			hint.modulate = Color("c9ff8f") if vessel else Color("ecbdff")
 		elif kind == 0:
-			hint.text = ("Pıhtı" if vessel else "Turuncu engel")+"   •   Koşarken TIKLA veya BOŞLUK ile zıpla"
+			hint.text = ("Pıhtı" if vessel else "Turuncu engel")+("   •   Koşarken TIKLA veya E ile zıpla" if vessel else "   •   Koşarken TIKLA veya BOŞLUK ile zıpla")
 			hint.modulate = Color("ffdb75")
 		else:
 			var direction := "sağdan geç  (D / →)" if kind == 1 else "soldan geç  (A / ←)"

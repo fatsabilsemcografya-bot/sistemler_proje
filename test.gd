@@ -31,7 +31,7 @@ func key(action: String, held: bool):
 		Input.action_release(action)
 
 func stop():
-	for action in ["run_left","run_right","run_up","run_down","run_jump"]:
+	for action in ["run_left","run_right","run_up","run_down","run_jump","run_leap","run_fire"]:
 		key(action,false)
 
 func tick(n: int):
@@ -160,8 +160,12 @@ func play_course(index: int):
 	if not run.course.moving_walls.is_empty():
 		var wall = run.course.moving_walls[0]
 		previous_wall_x = wall.position.x
-		await tick(18)
-		verify(absf(previous_wall_x-wall.position.x)>0.001,"Wall not moving")
+		# Watch every frame, two samples alone may straddle a turning point.
+		var moved := 0.0
+		for i in 18:
+			await tick(1)
+			moved = maxf(moved,absf(previous_wall_x-wall.position.x))
+		verify(moved>0.01,"Wall not moving")
 	for frame in 3100:
 		if run.state == run.State.BLOCKED:
 			stop()
@@ -190,19 +194,14 @@ func play_course(index: int):
 				if ahead>-1.0 and ahead<6.0:
 					target = -3.3 if shift>0 else 3.3
 					wait = ahead>1.2 and ahead<3.2 and absf(shift)<0.75
-			# Pick the free lane closest to the runner while something approaches.
-			var blocked := []
+			# Shoot what is in reach and dodge what gets too close.
+			key("run_fire",run.course.microbes().any(func(m): return -m.position.z-run.distance<16.0 and -m.position.z>run.distance))
 			for h in run.course.hazards:
-				if h.age>0 and h.distance-run.distance>-1.2 and h.distance-run.distance<8.0:
-					blocked.append(h.LANES[h.lane])
-			if not blocked.is_empty():
-				var here: float = run.player.position.x-run.course.center(run.distance)
-				var options := [-2.6,0.0,2.6].filter(func(v): return blocked.all(func(b): return absf(v-b)>1.5))
-				options.sort_custom(func(a,b): return absf(a-here)<absf(b-here))
-				target = options[0]
+				if h.active and h.distance-run.distance>-1.0 and h.distance-run.distance<4.0:
+					target = 2.6 if h.position.x<run.course.center(h.distance) else -2.6
 		var x: float = run.player.position.x-run.course.center(run.distance)
 		key("run_up",not wait)
-		key("run_jump",should_jump)
+		key("run_leap" if in_vessel else "run_jump",should_jump)
 		key("run_right",x<target-0.32)
 		key("run_left",x>target+0.32)
 		await physics_frame
@@ -270,13 +269,10 @@ func crash(run):
 	# Put a real oncoming hazard onto the runner.
 	run.safe_time = 0
 	var h = run.course.hazards[0]
-	h.age = 1.0
-	h.active = true
-	h.distance = run.distance+0.5
-	h.lane = 1
 	run.player.position.x = run.course.center(run.distance)
-	h.position = run.course.point(0,h.RADIUS,h.distance)
-	h.until = -100.0
+	h.launch(run.distance+0.5,1)
+	h.sway = 0
+	h.place()
 	await tick(2)
 
 func check_lives(run):
@@ -301,18 +297,50 @@ func check_lives(run):
 	for b in c.barriers:
 		if b.get_meta("kind")!=c.MOVING:
 			verify(not c.deadly(b.position+Vector3(0,-0.5,0.9)),"Static obstacle kills")
-	for i in range(0,c.hazards.size(),2) if index_pairs(c) else []:
-		for n in 20:
-			c.hazards[i].restart()
-			c.hazards[i+1].restart()
-			verify(c.hazards[i].lane!=c.hazards[i+1].lane,"Pair in one lane")
+	await check_shots(game.runner)
 
-func index_pairs(c) -> bool:
-	return c.stage > c.LUNG
+func check_shots(run):
+	var c = run.course
+	# Space shoots without jumping. E jumps.
+	c.calm(500.0)
+	c.last_lane = 0
+	var h = c.hazards[0]
+	h.launch(9.0,1)
+	h.sway = 0
+	var before: int = game.zapped
+	key("run_fire",true)
+	await tick(3)
+	verify(run.shots.size()==1 and run.player.position.y<0.1,"Space should shoot, not jump")
+	key("run_fire",false)
+	await tick(30)
+	verify(not h.active and game.zapped==before+1,"One shot must stop a walking microbe")
+	key("run_leap",true)
+	await tick(5)
+	key("run_leap",false)
+	verify(run.player.position.y>0.3,"E should jump")
+	await tick(60)
+	# The large microbe also falls to one shot and stops blocking the road.
+	if not c.moving_walls.is_empty():
+		var germ = c.moving_walls[0]
+		var shot = preload("res://run/shot.gd").new()
+		run.add_child(shot)
+		shot.build(c,-germ.position.z-3.0,germ.position.x-c.center(-germ.position.z),1.0)
+		run.shots.append(shot)
+		var count: int = c.moving_walls.size()
+		await tick(20)
+		verify(c.moving_walls.size()==count-1 and not is_instance_valid(germ) and game.zapped==before+2,"One shot must stop a large microbe")
+	for spec in c.track:
+		if spec[1] in [-1,1]:
+			verify(c.stops_shot(0.0,spec[0]) and not c.stops_shot(spec[1]*2.79,spec[0]),"Plaque should stop shots only on its side")
+	# Arrivals start far away on the ground.
+	c.calm(-5.0)
+	c.move_hazards(0.02,0.0)
+	var newcomer = c.hazards.filter(func(m): return m.active)
+	verify(newcomer.size()==1 and newcomer[0].distance>30.0 and newcomer[0].position.y<2.2,"Microbes must walk in from the far end")
+	c.calm(run.distance)
 
 func check_variety():
 	var layouts := {}
-	var origins := {}
 	for i in 12:
 		var c = preload("res://run/course.gd").new()
 		root.add_child(c)
@@ -321,11 +349,8 @@ func check_variety():
 		for j in range(1,c.track.size()):
 			verify(c.track[j][0]-c.track[j-1][0]>=12,"Shuffled obstacles too close")
 			verify(c.track[j][1]<2 or c.track[j][1]!=c.track[j-1][1],"Unfair pair")
-		for n in 6:
-			c.hazards[0].restart()
-			origins[str(c.hazards[0].entry)] = true
 		c.free()
-	verify(layouts.size()>8 and origins.size()>=3,"Courses repeat themselves")
+	verify(layouts.size()>8,"Courses repeat themselves")
 
 func check_valve(run):
 	# Sample whole beats far from the runner, then return the clock to its start.

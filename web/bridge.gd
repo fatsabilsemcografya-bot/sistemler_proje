@@ -37,6 +37,10 @@ func jump(args):
 
 func press(args):
 	var action := "run_"+str(args[0])
+	game = get_tree().current_scene
+	# Space means fire in the bloodstream, so the jump button uses the other action there.
+	if action == "run_jump" and game.stage >= game.FIRST_OTHER_SYSTEM:
+		action = "run_leap"
 	if not InputMap.has_action(action):
 		return
 	if args[1]:

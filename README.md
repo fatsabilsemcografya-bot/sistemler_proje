@@ -41,7 +41,9 @@ Her altın küre bir ATP verir. Küre toplamak isteğe bağlıdır.
 
 ![Alyuvar, sağ kalpte bir mikroptan kaçıyor](docs/dolasim-mikrop.png)
 
-Sindirim bitince bir **alyuvar** olarak kan dolaşımında koşarsın. Kontroller aynıdır.
+Sindirim bitince bir **alyuvar** olarak kan dolaşımında koşarsın. Burada **Boşluk** (veya sağ tık) antikor atar, zıplamak için fareyle tıkla ya da **E** tuşuna bas.
+Her mikrop tek atışta yok olur. Kolesterol plağı ve kapalı kapakçık atışı durdurur.
+Gerçekte antikorları akyuvarlar üretir, alyuvarın atması oyuna özgüdür.
 
 **Sağ kalp → Akciğer kılcalları → Sol kalp ve aort → Vücut kılcalları**
 
@@ -49,8 +51,8 @@ Sindirim bitince bir **alyuvar** olarak kan dolaşımında koşarsın. Kontrolle
 |---|---|
 | Pıhtı | Yaklaşınca damar tabanından yükselir. Koşarken zıpla. |
 | Kolesterol plağı | Damarın bir yanını daraltır. Okların gösterdiği açık taraftan geç. |
-| Mikrop | Sağa sola kayar. Değersen bir can gider. Uzaklaşınca boş taraftan geç. |
-| Pıhtı topu ve virüs | Karşıdan üzerine gelir. Değersen bir can gider. Yana kaç. |
+| Mikrop | Sağa sola kayar. Değersen bir can gider. Ateş et veya uzaklaşınca boş taraftan geç. |
+| Yürüyen mikroplar | Yolun uzak ucundan üzerine gelir. Değersen bir can gider. Ateş et veya yana kaç. |
 | Kapakçık | Kalp atışıyla açılıp kapanır. Açılınca geç. Arkandan kapanır ve geri dönemezsin. |
 
 ![Kalp kapakçığı açılıyor](docs/dolasim-kapakcik.png)
@@ -134,7 +136,7 @@ bir ATP daha düşer. Sıfır ATP ilerlemeyi engellemez. Solunum geçidi 8 ATP v
 - Main (Node2D) → üç Parallax2D → Sprite2D. gut.png tam arka plan, iki ayrı hızda kayan yiyecekler orta ve ön katmanlardır.
 - Menu → isteğe bağlı Lab → Map (koşucu seçimi ve 3B önizleme) → altı kez Run + HUD + Quiz → sistem haritası → dört dolaşım parkuru → sistem haritası ve sorular → Report.
 - `run/Run.tscn` içinde CharacterBody3D, kapsül çarpışması, 3B koşucu ve takip kamerası bulunur. `runner.gd` hareket ve geçit durumlarını, `mascot.gd` besin modelleri ile kol ve bacak hareketlerini yönetir.
-- `run/course.gd` içinde TRACKS her engelin mesafesini ve açık tarafını belirler. 0 zıplama engeli, −1 solda açıklık, 1 sağda açıklık, MOVING hareketli duvar, VALVE kapakçık demektir. `shuffled` damar engellerini her girişte karıştırır. ONCOMING kaç aralıkta karşıdan gelen olacağını belirler, hareketleri `run/hazard.gd` içindedir. FIRST_VESSEL ve sonrasındaki parkurlar damar engellerini kullanır. `dashboard.gd` sıradaki engele göre yönlendirme gösterir.
+- `run/course.gd` içinde TRACKS her engelin mesafesini ve açık tarafını belirler. 0 zıplama engeli, −1 solda açıklık, 1 sağda açıklık, MOVING hareketli duvar, VALVE kapakçık demektir. `shuffled` damar engellerini her girişte karıştırır. SWARM aynı anda kaç mikrop yürüyeceğini belirler, hareketleri `run/hazard.gd` içindedir. FIRST_VESSEL ve sonrasındaki parkurlar damar engellerini kullanır. `dashboard.gd` sıradaki engele göre yönlendirme gösterir.
 - `run/science.gd` konu başına sekiz soru içerir. `run/guardian.gd` karakterleri oluşturur. `run/challenge.gd` cevapları işler. Koşu, BLOCKED durumundan ancak doğru cevap ve devam onayıyla çıkar.
 - Menü ve soru ekranları CanvasLayer → CenterContainer → PanelContainer → VBoxContainer yapısıyla başlar. game.gd etkileşimli alt düğümleri kurar.
 - HUD altındaki ColorRect ekranı bulanıklaştırır. Quiz içindeki NinePatchRect, ui.png üstündeki cam çerçeveyi kullanır. Alt üç düğme alternatif görsel olarak atlasta bulunur. Etkin düğmeler bio.tres içindeki Button, Gold, Coral ve Purple stillerini kullanır.

@@ -27,9 +27,12 @@ button[aria-pressed=true]{background:#ff5a5f;color:#2a0711}
 .small{grid-template-columns:repeat(6,minmax(0,1fr))}
 @media(max-width:640px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #pad{display:none;justify-content:space-between;gap:12px;margin-bottom:18px;user-select:none;-webkit-user-select:none}
-#pad div{display:grid;grid-template-columns:repeat(3,60px);gap:6px}
+#pad div{display:grid;grid-template-columns:repeat(3,54px);gap:6px}
 #pad button{touch-action:none;min-height:60px;padding:0;font-size:22px}
-#pad #jump{width:112px;height:126px;border-radius:26px;background:#6ff5d6;color:#2a0711;font-size:18px}
+#pad section{display:flex;gap:8px;align-items:end}
+#pad #fire,#pad #jump{width:76px;height:126px;border-radius:26px;font-size:18px}
+#pad #fire{background:#ff5a5f;color:#2a0711}
+#pad #jump{background:#6ff5d6;color:#2a0711;font-size:18px}
 @media(pointer:coarse){#pad{display:flex}.keys{display:none}}
 p{margin:0 0 18px;max-width:70ch}
 </style></head><body>
@@ -37,9 +40,9 @@ p{margin:0 0 18px;max-width:70ch}
 <div id="stage"><canvas id="canvas" width="1280" height="720" tabindex="0" aria-label="Oyun ekranı"></canvas>
 <div id="load" role="status"><b id="msg">Oyun yükleniyor</b><div id="track"><div id="bar"></div></div><span id="num"></span></div></div>
 <main>
-<div id="pad"><div><span></span><button data-k="up" aria-label="İleri">▲</button><span></span><button data-k="left" aria-label="Sol">◀</button><button data-k="down" aria-label="Geri">▼</button><button data-k="right" aria-label="Sağ">▶</button></div><button data-k="jump" id="jump">Zıpla</button></div>
+<div id="pad"><div><span></span><button data-k="up" aria-label="İleri">▲</button><span></span><button data-k="left" aria-label="Sol">◀</button><button data-k="down" aria-label="Geri">▼</button><button data-k="right" aria-label="Sağ">▶</button></div><section><button data-k="fire" id="fire">Ateş</button><button data-k="jump" id="jump">Zıpla</button></section></div>
 <h2>Dolaşım parkurları</h2><div class="grid" id="vessel"></div>
-<p class="keys"><b>Fare:</b> İlk tıkla koşu başlar, sonraki her tıkta zıplarsın. İmleç yön verir. Durmak için imleci oyunun en altına indir.<br><b>Klavye:</b> W A S D veya yön tuşlarıyla koş, boşlukla zıpla, Esc ile duraklat.<br>5 canın var. Mikroba veya karşıdan gelenlere değersen bir can kaybedersin.</p>
+<p class="keys"><b>Fare:</b> İlk tıkla koşu başlar, sonraki her tıkta zıplarsın. Boşluk veya sağ tıkla ateş edersin. İmleç yön verir. Durmak için imleci oyunun en altına indir.<br><b>Klavye:</b> W A S D veya yön tuşlarıyla koş, boşlukla ateş et, E ile zıpla, Esc ile duraklat.<br>5 canın var. Mikroba değersen bir can kaybedersin, tek atışta yok edebilirsin. Sindirim parkurlarında boşluk zıplatır.</p>
 <h2>Diğer bölümler</h2><div class="grid small" id="gut"></div>
 <button id="menu" disabled>Oyunu baştan başlat</button>
 </main>
