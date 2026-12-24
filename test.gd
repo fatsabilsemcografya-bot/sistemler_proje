@@ -155,10 +155,9 @@ func play_course(index: int):
 		track = run.course.track
 		game.lives = 5
 	if in_vessel:
-		verify(run.team.members.size()==game.squad.size(),"Survivors should follow into the bloodstream")
+		verify(run.team.foods==game.squad,"Survivors should follow into the bloodstream in the chosen order")
 	else:
-		verify(run.team.members.size()==5 and not game.squad.has(game.chosen),"Five friends should follow")
-		verify(range(3).all(func(g): return game.squad.any(func(f): return f/5==g)),"Every food group should join")
+		verify(run.team.foods==[2,7,9,12,0],"The chosen friends should follow in order")
 	var jumped := false
 	var lateral := false
 	var previous_wall_x := 0.0
@@ -285,11 +284,15 @@ func crash(run):
 	await tick(2)
 
 func check_lives(run):
+	if run.course.stage==6:
+		verify(game.squad==[12,0,7,2,9] and game.ordered,"Chosen order was not applied")
 	var energy: int = game.energy
 	game.energy += 7
 	var friends: int = game.squad.size()
 	if friends>0:
+		var next: Array = game.squad.slice(1)
 		await crash(run)
+		verify(game.squad==next and run.team.foods==next,"Friends must go in the chosen order")
 		verify(run.state==run.State.RUNNING and game.lives==5 and run.team.members.size()==friends-1 and game.squad.size()==friends-1,"A friend must take the hit")
 		verify(not run.course.hazards[0].active,"The microbe should be gone too")
 		# Leave exactly one, so the switch to losing lives is covered.
@@ -357,6 +360,38 @@ func check_shots(run):
 	var newcomer = c.hazards.filter(func(m): return m.active)
 	verify(newcomer.size()==1 and newcomer[0].distance>30.0 and newcomer[0].position.y<2.2,"Microbes must walk in from the far end")
 	c.calm(run.distance)
+
+func check_order():
+	game.go.pressed.emit()
+	verify(game.runner==null and game.go.disabled and game.friend_buttons.size()==5,"Order must be asked before circulation")
+	await check_layout()
+	for i in [3,0,4]:
+		game.friend_buttons[i].pressed.emit()
+	game.toggle_order(0)
+	game.confirm_order()
+	verify(game.runner==null and game.go.disabled,"Started with an incomplete order")
+	for i in [1,0,2]:
+		game.toggle_order(i)
+	await check_layout()
+	var expected := [12,0,7,2,9]
+	verify(game.order.map(func(i): return game.squad[i])==expected and not game.go.disabled,"Wrong order")
+
+func check_friends():
+	game.go.pressed.emit()
+	verify(game.go.disabled and not game.friend_buttons.has(11) and game.friend_buttons.size()==14,"Friend screen should offer everyone but the runner")
+	for food in [2,7,9,3,12]:
+		game.friend_buttons[food].pressed.emit()
+	await check_layout()
+	verify(not game.go.disabled and game.tube.get_child_count()==5,"Five friends should be enough")
+	game.toggle_friend(4)
+	verify(game.friends==[2,7,9,3,12],"A sixth friend joined")
+	game.toggle_friend(3)
+	verify(game.go.disabled and game.friends==[2,7,9,12],"Clicking again should remove")
+	game.auto_friends()
+	verify(range(3).all(func(g): return game.friends.any(func(f): return f/5==g)),"Automatic choice should cover every group")
+	game.clear_friends()
+	for food in [2,7,9,12,0]:
+		game.toggle_friend(food)
 
 func check_variety():
 	var layouts := {}
@@ -465,6 +500,7 @@ func run():
 		verify(game.chosen==i and game.preview.get_child_count()==1,"Model selection failed")
 	game.pick_runner(11)
 	await check_layout()
+	await check_friends()
 	game.go.pressed.emit()
 	for i in game.Q.size():
 		if i == 6:
@@ -472,6 +508,7 @@ func run():
 			await check_layout()
 			game.quiz()
 			verify(not game.active,"Quiz opened before the run")
+			await check_order()
 			game.go.pressed.emit()
 		if i < 10:
 			await play_course(i)
@@ -487,6 +524,9 @@ func run():
 	verify(game.layers.back().name=="Report" and game.mistakes==23 and game.cleared_guards==9 and hosts==[3,3,3],"Incorrect report")
 	game.menu()
 	game.quick_start()
+	verify(game.friends.is_empty() and game.squad==null,"Old friends kept")
+	game.go.pressed.emit()
+	game.auto_friends()
 	game.go.pressed.emit()
 	await tick(4)
 	verify(game.cleared_guards==0 and game.mistakes==0,"Stale challenges")

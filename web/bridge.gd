@@ -2,9 +2,12 @@ extends Node
 ## Only added to the browser test build. Lets the page jump to a course and send touch input.
 var game
 var callbacks := []
+var runner := 11
+var picks := []
 
 func _ready():
 	expose("oyunaGit",jump)
+	expose("oyunTakim",choose_team)
 	expose("oyunTusu",press)
 	expose("oyunMenu",home)
 	JavaScriptBridge.eval("window.oyunHazir && window.oyunHazir()",true)
@@ -27,13 +30,34 @@ func home(_args):
 	game.menu()
 
 func jump(args):
+	# The first visit asks for a runner and friends. Later jumps reuse that choice.
+	game = get_tree().current_scene
+	var ready: bool = game.friends.size() == game.SQUAD_SIZE
+	if ready:
+		runner = game.chosen
+		picks = game.friends.duplicate()
+	var known: bool = game.ordered
+	open_tour(int(args[0]))
+	if picks.size() == game.SQUAD_SIZE:
+		game.pick_runner(runner)
+		game.friends = picks.duplicate()
+		# The order is asked at the start of circulation, and once for a jump further in.
+		if game.stage == game.FIRST_OTHER_SYSTEM or (game.stage > game.FIRST_OTHER_SYSTEM and not known):
+			game.choose_order()
+		else:
+			game.ordered = known
+			game.begin_course()
+
+func choose_team(args):
+	open_tour(int(args[0]))
+
+func open_tour(stage: int):
 	reset()
 	game.quick_start()
-	game.pick_runner(11)
-	game.stage = clampi(int(args[0]),0,game.RUN_STAGES-1)
+	game.pick_runner(runner)
+	game.stage = clampi(stage,0,game.RUN_STAGES-1)
 	# Courses after the lungs start with cargo so delivery can be tried directly.
 	game.oxygen = 8 if game.stage > game.LUNGS-3 else 0
-	game.begin_course()
 
 func press(args):
 	var action := "run_"+str(args[0])
