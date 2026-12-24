@@ -52,8 +52,7 @@ var delivered := 0
 var zapped := 0
 # Foods still following the runner. Null until the first course of a tour starts.
 var squad = null
-const SQUAD_SIZE := 5 # Only for the automatic choice.
-const MAX_FRIENDS := 14 # Two full rows still fit behind the runner.
+const SQUAD_SIZE := 5
 var team_chosen := false
 # Foods picked by the player. Their order is asked again before circulation starts.
 var friends := []
@@ -317,7 +316,7 @@ func choose_friends():
 	team_chosen = true
 	var box = screen("Map")
 	label(box,"Takım arkadaşlarını seç",34)
-	label(box,"Koşucun "+FOOD[chosen]+". İstediğin besinden istediğin kadar ekle, her tık bir arkadaş ekler.",19)
+	label(box,"Koşucun "+FOOD[chosen]+". Arkandan gelecek 5 arkadaşı seç, aynı besini birden çok ekleyebilirsin.",19)
 	var grid = put(box,GridContainer.new())
 	grid.columns = 5
 	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -356,21 +355,19 @@ func choose_order():
 		return
 	clear()
 	order = []
-	var many: bool = squad.size() > 5
 	var box = screen("Map")
 	label(box,"Seni kim, hangi sırayla korusun?",34)
 	label(box,"Mikrop sana çarpacakken bu sıradaki arkadaşın kendini feda eder. Önce 1. olacak arkadaşına tıkla.",19)
-	var row = put(box,GridContainer.new())
-	row.columns = mini(5,squad.size())
-	row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var row = put(box,HBoxContainer.new())
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	friend_buttons.clear()
 	for i in squad.size():
 		var b = button(row,"",toggle_order.bind(i),TINT[squad[i]/5])
 		b.icon = icon(squad[i])
-		b.add_theme_constant_override("icon_max_width",38 if many else 110)
+		b.add_theme_constant_override("icon_max_width",110)
 		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.custom_minimum_size = Vector2(205,104 if many else 190)
+		b.custom_minimum_size = Vector2(205,190)
 		friend_buttons[i] = b
 	stats = label(box,"",19)
 	var controls = put(box,HBoxContainer.new())
@@ -416,7 +413,7 @@ func confirm_order():
 	begin_course()
 
 func add_friend(food: int):
-	if friends.size() < MAX_FRIENDS:
+	if friends.size() < SQUAD_SIZE:
 		friends.append(food)
 	refresh_friends()
 
@@ -444,7 +441,7 @@ func refresh_friends():
 		b.custom_minimum_size = Vector2(52,48)
 		b.tooltip_text = FOOD[friends[i]]+" takımdan çıksın"
 		b.pressed.connect(remove_friend.bind(i))
-	var full: bool = friends.size() >= MAX_FRIENDS
+	var full: bool = friends.size() >= SQUAD_SIZE
 	for food in friend_buttons:
 		var n: int = friends.count(food)
 		friend_buttons[food].text = FOOD[food]+("  ×%d" % n if n>0 else "")
@@ -452,7 +449,7 @@ func refresh_friends():
 	if friends.is_empty():
 		stats.text = "Henüz kimseyi seçmedin. Böyle başlarsan tek başına koşarsın."
 	else:
-		stats.text = "Takımında %d arkadaş var%s. Çıkarmak için aşağıdaki resmine tıkla." % [friends.size()," (en fazla %d)" % MAX_FRIENDS if full else ""]
+		stats.text = "Takımında %d arkadaş var%s. Çıkarmak için aşağıdaki resmine tıkla." % [friends.size()," (en fazla %d)" % SQUAD_SIZE if full else ""]
 	if stage >= FIRST_OTHER_SYSTEM and friends.size() > 1:
 		go.text = "Koruma sırasını seç   →"
 	else:

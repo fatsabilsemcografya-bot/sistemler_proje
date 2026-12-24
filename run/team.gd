@@ -62,14 +62,6 @@ func follow(dt: float, distance: float, offset: Vector3, velocity: Vector3, grou
 		members[i].position = spot(i,distance,move)
 		members[i].animate(dt,move.velocity,move.grounded)
 
-## One friend leaps at the attacker. Returns the food that was lost.
-func sacrifice(target: Vector3) -> int:
-	var friend: Node3D = members.pop_front()
-	var food: int = foods.pop_front()
-	var leap := friend.create_tween()
-	leap.tween_property(friend,"position",target,0.09)
-	leap.tween_property(friend,"position",target+Vector3(randf_range(-1.6,1.6),2.6,-0.8),0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	leap.parallel().tween_property(friend,"rotation",Vector3(5.0,2.0,4.0),0.5)
-	leap.parallel().tween_property(friend,"scale",Vector3.ONE*0.02,0.5).set_ease(Tween.EASE_IN)
-	leap.tween_callback(friend.queue_free)
-	return food
+## The first friend in the order leaves the row to protect the runner.
+func volunteer() -> Dictionary:
+	return {friend=members.pop_front(),food=foods.pop_front()}

@@ -291,15 +291,21 @@ func check_lives(run):
 	var friends: int = game.squad.size()
 	if friends>0:
 		var next: Array = game.squad.slice(1)
+		var germ = run.course.hazards[0]
 		await crash(run)
 		verify(game.squad==next and run.team.foods==next,"Friends must go in the chosen order")
 		verify(run.state==run.State.RUNNING and game.lives==5 and run.team.members.size()==friends-1 and game.squad.size()==friends-1,"A friend must take the hit")
-		verify(not run.course.hazards[0].active,"The microbe should be gone too")
+		verify(run.rescuing and Engine.time_scale<0.5 and germ.visible,"The leap should play in slow motion")
+		await tick(110)
+		verify(not run.rescuing and Engine.time_scale==1.0 and not germ.visible,"Normal speed should return without the microbe")
 		# Leave exactly one, so the switch to losing lives is covered.
 		while run.team.members.size()>1:
-			game.squad.erase(run.team.sacrifice(Vector3.ZERO))
+			var hero: Dictionary = run.team.volunteer()
+			hero.friend.queue_free()
+			game.squad.erase(hero.food)
 		await crash(run)
 		verify(game.lives==5 and run.team.members.is_empty() and game.squad.is_empty(),"The last friend must also protect")
+		await tick(110)
 	for i in 5:
 		game.lives = 5-i
 		await crash(run)
@@ -389,7 +395,7 @@ func check_friends():
 	# The same food can join many times.
 	for i in 16:
 		game.friend_buttons[1].pressed.emit()
-	verify(game.friends.size()==14 and game.friends.count(1)==14,"One food should fill the team")
+	verify(game.friends.size()==5 and game.friends.count(1)==5,"One food should fill the team")
 	await check_layout()
 	# The longest names must also fit on the order screen.
 	var stage: int = game.stage
@@ -397,12 +403,12 @@ func check_friends():
 	game.choose_order()
 	game.auto_order()
 	await check_layout()
-	verify(game.friend_buttons.size()==14 and not game.go.disabled,"A big team should be orderable")
+	verify(game.friend_buttons.size()==5 and not game.go.disabled,"A full team should be orderable")
 	game.stage = stage
 	game.squad = null
 	game.choose_friends()
 	game.tube.get_child(3).pressed.emit()
-	verify(game.friends.size()==13,"Clicking a picture should remove one friend")
+	verify(game.friends.size()==4,"Clicking a picture should remove one friend")
 	game.auto_friends()
 	verify(range(3).all(func(g): return game.friends.any(func(f): return f/5==g)),"Automatic choice should cover every group")
 	game.clear_friends()

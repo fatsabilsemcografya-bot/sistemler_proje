@@ -153,6 +153,21 @@ func microbes() -> Array:
 		found.append_array(moving_walls)
 	return found
 
+## Holds a microbe still while a friend leaps at it. finish_off ends that scene.
+func seize(microbe: Node3D):
+	if microbe is AnimatableBody3D:
+		moving_walls.erase(microbe)
+		barriers.erase(microbe)
+	else:
+		hazards.erase(microbe)
+
+func finish_off(microbe: Node3D):
+	if microbe is AnimatableBody3D:
+		microbe.queue_free()
+	else:
+		hazards.append(microbe)
+		microbe.rest()
+
 func destroy(microbe: Node3D):
 	if microbe is AnimatableBody3D:
 		moving_walls.erase(microbe)

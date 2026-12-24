@@ -14,6 +14,7 @@ enum State { RUNNING, BLOCKED, QUESTION, EXIT, FINISHED, HURT }
 const SPEED := 7.8
 const JUMP := 8.9
 const GRAVITY := 22.0
+const SLOW_MOTION := 0.12
 const BINDINGS = {
 	"run_up":[KEY_W,KEY_UP], "run_down":[KEY_S,KEY_DOWN],
 	"run_left":[KEY_A,KEY_LEFT], "run_right":[KEY_D,KEY_RIGHT],
@@ -45,6 +46,11 @@ var team
 # The camera steps back when a team follows, so everyone fits in the view.
 var camera_back := 5.36
 var camera_height := 3.62
+var view_x := 0.0
+var rescuing := false
+# 0 is the normal view, 1 is the side view of a friend protecting the runner.
+var drama := 0.0
+var drama_side := 1.0
 var pointer_inside := true
 var pointer := Vector2.ZERO
 var sound := AudioStreamPlayer.new()
@@ -149,7 +155,7 @@ func shoot(dt: float):
 func check_danger(dt: float):
 	safe_time = maxf(0,safe_time-dt)
 	mascot.visible = safe_time==0 or fmod(safe_time,0.24)<0.15
-	if state != State.RUNNING:
+	if state != State.RUNNING or rescuing:
 		return
 	if team != null and not team.members.is_empty():
 		# A friend steps in just before contact, so no life is lost.
@@ -157,13 +163,7 @@ func check_danger(dt: float):
 		if threat == null:
 			threat = course.attacker(player.position+Vector3(0,0,-0.9))
 		if threat != null:
-			var at := Vector3(player.position.x,1.0,minf(threat.position.z+0.4,player.position.z-0.5))
-			var food: int = team.sacrifice(at)
-			course.destroy(threat)
-			sparkle(at)
-			chirp(620,200,0.25)
-			safe_time = 0
-			friend_lost.emit(food)
+			rescue(threat)
 		return
 	if safe_time > 0 or not course.deadly(player.position):
 		return
@@ -177,6 +177,46 @@ func check_danger(dt: float):
 	fall.tween_property(mascot,"rotation:x",-PI/2,0.35)
 	fall.tween_property(mascot,"scale",Vector3.ONE*0.05,0.4)
 	fall.tween_callback(fell.emit)
+
+func rescue(threat: Node3D):
+	# Time slows down while the next friend leaps over the runner and meets the microbe.
+	rescuing = true
+	safe_time = 0
+	mascot.show()
+	course.seize(threat)
+	var hero: Dictionary = team.volunteer()
+	var friend: Node3D = hero.friend
+	var from := friend.position
+	drama_side = -1.0 if player.position.x > course.center(distance) else 1.0
+	# Pass the runner on the camera's side, so the leap is never hidden.
+	var top := player.position+Vector3(drama_side*1.5,2.9,-0.2)
+	var meet := threat.position+Vector3(drama_side*0.35,0.45,0.75)
+	if threat is AnimatableBody3D:
+		meet = Vector3(player.position.x+drama_side*0.35,1.5,threat.position.z+1.0)
+	Engine.time_scale = SLOW_MOTION
+	chirp(300,900,0.6)
+	friend_lost.emit(hero.food)
+	var scene := create_tween().set_ignore_time_scale().set_parallel()
+	scene.tween_method(func(t: float): friend.position = from.bezier_interpolate(from+Vector3(0,2.6,0),top,meet,t),0.0,1.0,1.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	scene.tween_property(friend,"scale",Vector3.ONE*0.72,0.6)
+	scene.tween_property(friend,"rotation",Vector3(-0.5,drama_side*0.5,drama_side*-0.35),0.9)
+	scene.tween_property(self,"drama",1.0,0.45).set_trans(Tween.TRANS_SINE)
+	scene.chain().tween_callback(func():
+		course.finish_off(threat)
+		sparkle(meet)
+		chirp(620,200,0.25))
+	scene.tween_property(friend,"position",meet+Vector3(drama_side*1.4,2.4,-0.8),0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	scene.tween_property(friend,"rotation",Vector3(4.0,2.0,3.0),0.55)
+	scene.tween_property(friend,"scale",Vector3.ONE*0.02,0.55).set_ease(Tween.EASE_IN)
+	scene.tween_property(Engine,"time_scale",1.0,0.55).set_ease(Tween.EASE_IN)
+	scene.tween_property(self,"drama",0.0,0.55).set_trans(Tween.TRANS_SINE)
+	scene.chain().tween_callback(func():
+		friend.queue_free()
+		rescuing = false)
+
+func _exit_tree():
+	# Leaving in the middle of a rescue must not slow the menus down.
+	Engine.time_scale = 1.0
 
 func respawn():
 	distance = course.respawn_point(distance)
@@ -307,10 +347,12 @@ func move_player(axis: Vector2, dt: float):
 func update_view(dt: float):
 	var side: float = player.position.x-course.center(distance)
 	var target_x: float = course.center(distance)+side*0.60
-	camera.position.x = lerpf(camera.position.x,target_x,1-exp(-8.0*dt))
-	camera.position.y = camera_height+player.position.y*0.20
-	camera.position.z = player.position.z+camera_back
-	camera.look_at(Vector3(course.center(distance+3.0)+side*0.52,1.33,-distance-3.0))
+	view_x = lerpf(view_x,target_x,1-exp(-8.0*dt))
+	camera.position.x = view_x+drama*drama_side*2.6
+	camera.position.y = camera_height+player.position.y*0.20-drama*1.3
+	camera.position.z = player.position.z+camera_back-drama*2.0
+	var ahead := Vector3(course.center(distance+3.0)+side*0.52,1.33,-distance-3.0)
+	camera.look_at(ahead.lerp(player.position+Vector3(0,1.5,-1.0),drama))
 	$Shadow.position = Vector3(player.position.x,0.02,player.position.z)
 	$Shadow.scale = Vector3.ONE*(1.0-0.18*player.position.y)
 	for obstacle in course.barriers:
