@@ -48,16 +48,14 @@ func jump(args):
 		game.stage = 0
 	# Courses after the lungs start with cargo so delivery can be tried directly.
 	game.oxygen = 8 if game.stage > game.LUNGS-3 else 0
-	if game.custom_team and game.stage == game.FIRST_OTHER_SYSTEM:
+	if game.custom_team and game.stage == 0:
 		game.choose_order()
 	else:
 		game.begin_course()
 
 func press(args):
 	var action := "run_"+str(args[0])
-	game = get_tree().current_scene
-	# Space means fire from the bloodstream on, so the jump button uses the other action there.
-	if action == "run_jump" and game.stage >= game.FIRST_OTHER_SYSTEM:
+	if action == "run_jump":
 		action = "run_leap"
 	if not InputMap.has_action(action):
 		return

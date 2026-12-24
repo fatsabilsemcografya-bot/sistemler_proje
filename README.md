@@ -6,7 +6,7 @@ Godot 4.7.2 ile proje yöneticisinden `project.godot` dosyasını içe aktar ve 
 
 **Hızlı başla** ile hemen başla veya **Kendi takımımı kur** ile laboratuvarda 5 kişilik bir takım oluştur.
 Koşucunu iki durumda da 15 besin arasından ayrıca seçersin.
-**Kendi takımımı kur** ile oynarsan seçtiğin **5 arkadaş** bütün parkurlarda arkandan gelir ve yaptıklarını taklit eder: seninle koşar, döner, zıplar, durur ve kısa menzilli antikor atar. Dolaşım başlamadan önce seni hangi sırayla koruyacaklarını da sen belirlersin. Engellere takılmaz ve seni yavaşlatmazlar. Hızlı başlada tek koşarsın.
+**Kendi takımımı kur** ile oynarsan seçtiğin **5 arkadaş** bütün parkurlarda arkandan gelir ve yaptıklarını taklit eder: seninle koşar, döner, zıplar, durur ve kısa menzilli antikor atar. Koşu başlamadan önce seni hangi sırayla koruyacaklarını da sen belirlersin. Engellere takılmaz ve seni yavaşlatmazlar. Hızlı başlada tek koşarsın.
 Koşucunun 3B modelini gördükten sonra **Ağız parkuruna başla** düğmesine bas.
 
 ![Ağız parkurundaki avokado, ATP küreleri ve engeller](docs/parkur.png)
@@ -15,7 +15,7 @@ Koşucunun 3B modelini gördükten sonra **Ağız parkuruna başla** düğmesine
 |---|---|
 | W / ↑ ve S / ↓ | İleri koş ve geri dön |
 | A / ← ve D / → | Sola veya sağa yönel, mavi duvarın açık tarafına geç |
-| Boşluk | Sindirimde zıpla, sonraki bölümlerde düşmana ateş et |
+| Boşluk | Düşmana ateş et |
 | E | Zıpla |
 | Fare sağ tuşu | Zıpla |
 | 1 / 2 / 3 | Fen nöbetçisinin sorusuna cevap ver |
@@ -38,13 +38,18 @@ Koşucunun 3B modelini gördükten sonra **Ağız parkuruna başla** düğmesine
 Parkur mesafeleri oyun ölçeğindedir. Engeller arasında 13–15 metre var.
 Turuncu engeller giderek yükselir ve mavi duvarların açık tarafı daralır.
 Yutaktan itibaren **mor duvarlar** sağa sola kayar. Duvarın hareketini izle ve boşluk genişlediğinde geç.
+
+Her sindirim parkurunda karşıdan **mikroplar** yürür: ağızda çürük bakterisi, yutakta boğaz virüsü, midede mide bakterisi. **Boşluk** ile ateş et veya yana kaç. Değerlerse önce takım arkadaşların, sonra canların gider. Mavi ve mor duvarlar atışı durdurur.
+
+![Çürük bakterisi ağızda karşıdan geliyor](docs/sindirim-mikrop.png)
+
 Her altın küre bir ATP verir. Küre toplamak isteğe bağlıdır.
 
 ### Dolaşım parkurları
 
 ![Alyuvar, sağ kalpte bir mikroptan kaçıyor](docs/dolasim-mikrop.png)
 
-Sindirim bitince bir **alyuvar** olarak kan dolaşımında koşarsın. Burada **Boşluk** antikor atar, zıplamak için sağ veya sol tıkla ya da **E** tuşuna bas.
+Sindirim bitince bir **alyuvar** olarak kan dolaşımında koşarsın. Kontroller aynıdır.
 Her mikrop tek atışta yok olur. Kolesterol plağı ve kapalı kapakçık atışı durdurur.
 Gerçekte antikorları akyuvarlar üretir, alyuvarın atması oyuna özgüdür.
 
@@ -62,9 +67,9 @@ Gerçekte antikorları akyuvarlar üretir, alyuvarın atması oyuna özgüdür.
 
 Takım kurduysan, mikrop sana çarpmak üzereyken takımından biri önüne atlar. Mikrop da o da yok olur, can gitmez.
 Kaybettiğin arkadaşlar sonraki parkurlarda geri gelmez. **Takım bitince veya hızlı başlada** her çarpma bir can götürür.
-Dolaşım turuna **5 canla** başlarsın. Can kaybedince son geçtiğin engelin arkasından devam eder, iki saniye korunursun.
+Sindirime ve dolaşıma **5 canla** başlarsın. Can kaybedince son geçtiğin engelin arkasından devam eder, iki saniye korunursun.
 Engellerin sırası, mikropların hareketi ve karşıdan gelenlerin çıkış yeri her denemede değişir.
-Canların bitince aynı parkuru 5 canla ve parkura başladığın takımla yeniden deneyebilirsin. Sindirim parkurlarında can kaybı yoktur.
+Canların bitince aynı parkuru 5 canla ve parkura başladığın takımla yeniden deneyebilirsin. Bu kurallar sindirim için de geçerlidir.
 
 Akciğer kılcallarında mavi **O₂ moleküllerini** topla. Alyuvar koyu kırmızıdan parlak kırmızıya döner.
 Vücut kılcallarında O₂ taşırken mor çekirdekli **hücrelere** dokun. Her teslimat bir O₂ harcar ve iki ATP kazandırır.
@@ -114,11 +119,11 @@ Uyarı miyelinli sinirde boğumdan boğuma atlar, bu yüzden sinyal miyelin kıl
 ![Takım avokadonun arkasında koşuyor](docs/takim.png)
 
 Takım yalnızca **Kendi takımımı kur** seçilince gelir. Seçtiğin 5 arkadaş bütün parkurlarda arkandan zıplar.
-Dolaşım, boşaltım ve koordinasyonda düşman sana değerse önce bir arkadaşın kendini feda eder. Zaman yavaşlar, arkadaşın ağır çekimde üstünden aşıp önüne atlar ve düşmanla birlikte yok olur.
+Düşman sana değerse önce bir arkadaşın kendini feda eder. Zaman yavaşlar, arkadaşın ağır çekimde üstünden aşıp önüne atlar ve düşmanla birlikte yok olur.
 
 ![Elma ağır çekimde alyuvarın önüne atlıyor](docs/takim-feda.png)
 
-Bu üç bölümde Boşluk ateş eder, E veya fare tıklaması zıplatır. Her düşman tek atışta yok olur.
+Boşluk ateş eder, E veya fare tıklaması zıplatır. Her düşman tek atışta yok olur.
 
 ### Fen nöbetçileri
 

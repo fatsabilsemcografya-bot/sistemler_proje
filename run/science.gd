@@ -53,6 +53,10 @@ func draw() -> Dictionary:
 			schedule.reverse()
 	var host: int = schedule.pop_back()
 	last_host = host
+	if questions[host].is_empty():
+		# Many retries can use up a topic.
+		questions[host] = BANK[host].duplicate()
+		questions[host].shuffle()
 	var row = questions[host].pop_back()
 	var options = row.slice(1,4)
 	options.shuffle()

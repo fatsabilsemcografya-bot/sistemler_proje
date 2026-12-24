@@ -300,8 +300,8 @@ func start():
 		roster_buttons[i] = b
 	# Start with a food that is not already one of the friends.
 	pick_runner(range(15).filter(func(i): return not custom_team or not deck.has(i)).front())
-	label(box,"Klavye: WASD ve Boşluk    •    Fare: İlk tıkla koş, sonra tıkla zıpla"+("    •    5 arkadaşın arkandan gelir" if custom_team else ""),19)
-	go = button(box,"Ağız parkuruna başla",begin_course)
+	label(box,"WASD veya tık: Koş    •    E veya tık: Zıpla    •    Boşluk: Düşmana ateş et",19)
+	go = button(box,"Koruma sırasını seç   →",choose_order) if custom_team else button(box,"Ağız parkuruna başla",begin_course)
 	var row_bottom = put(box,HBoxContainer.new())
 	row_bottom.alignment = BoxContainer.ALIGNMENT_CENTER
 	button(row_bottom,"Takımı değiştir",lab,"Gold")
@@ -413,7 +413,7 @@ func ready_squad():
 func begin_course():
 	clear()
 	ready_squad()
-	course_start = {squad=squad.duplicate(),energy=energy,oxygen=oxygen,delivered=delivered,removed=removed,caught=caught,zapped=zapped,total_collected=total_collected}
+	course_start = {squad=squad.duplicate(),energy=energy,oxygen=oxygen,delivered=delivered,removed=removed,caught=caught,zapped=zapped,cleared_guards=cleared_guards,total_collected=total_collected}
 	backdrop.hide()
 	runner = put(self,RUN_SCENE.instantiate())
 	runner.start(course_index(),runner_kind(),oxygen,squad)
@@ -533,10 +533,10 @@ func toggle_pause():
 		clear()
 		var box = screen("Menu")
 		label(box,"Mola  •  "+Q[stage][0],32)
-		label(box,"Klavye:  WASD / Yön tuşları ile koş, "+("Boşluk ile zıpla" if stage<FIRST_OTHER_SYSTEM else "E ile zıpla, Boşluk ile ateş et"))
+		label(box,"Klavye:  WASD / Yön tuşları ile koş, E ile zıpla, Boşluk ile ateş et")
 		label(box,"Fare:  İlk tıkla koş, sonra tıkla zıpla. İmleç yön verir, en alta indirince durur")
 		if stage < FIRST_OTHER_SYSTEM:
-			label(box,"Turuncu engelden atla. Mavi duvarı dolaş. Mor duvarın hareketini izle.",18)
+			label(box,"Turuncu engelden atla. Mavi duvarı dolaş. Mor duvarın hareketini izle. Mikroplara ateş et.",18)
 			label(box,"Bir fen nöbetçisi yolunu keserse sorusunu yanıtla.",18)
 		elif stage == NERVE:
 			label(box,"Miyelin kılıftan atla. Hasarlı lifi dolaş. Toksine değme, ateş et.",18)
@@ -602,10 +602,9 @@ func route():
 		label(box,"Besinin sindirildi. Şimdi bir alyuvarsın!   Akciğerde O₂ topla, vücut hücrelerine ulaştır.",20).modulate = Color("ffda74")
 		label(box,"Pıhtıdan atla   •   Kolesterol plağını dolaş   •   Kapakçık açılınca geç   •   Boşluk: antikor at   •   Tıkla veya E: zıpla",18)
 		label(box,danger_text(),18).modulate = Color("ff9aa5")
-		if custom_team and stage == FIRST_OTHER_SYSTEM:
-			go = button(box,"Koruma sırasını seç   →",choose_order)
-		else:
-			go = button(box,Q[stage][0]+" parkuruna başla",begin_course)
+		if stage == FIRST_OTHER_SYSTEM:
+			lives = LIVES
+		go = button(box,Q[stage][0]+" parkuruna başla",begin_course)
 	elif stage >= KIDNEY_END:
 		label(box,"Son bölüm!   Önce akyuvar olup mikropları yakala, sonra sinyal olup beyne ulaş.",20).modulate = Color("ffda74")
 		label(box,"Atıktan ve miyelinden atla   •   Dar geçidi dolaş   •   Kapakçık ve sinaps açılınca geç",18)

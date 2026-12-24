@@ -71,13 +71,12 @@ func setup(stage: int, name_of_stage: String, img: Texture2D, food: String):
 	pause.add_theme_font_size_override("font_size",16)
 	pause.position = Vector2(22,112)
 	pause.pressed.connect(pause_clicked.emit)
-	if stage >= 6:
-		hearts = preload("res://run/hearts.gd").new()
-		panel(Vector2(1,0),Vector2(-280,112),Vector2(258,56)).add_child(hearts)
-		hearts.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		if with_team:
-			guard = text(panel(Vector2(1,0),Vector2(-280,178),Vector2(258,48)),"",17)
-			guard.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hearts = preload("res://run/hearts.gd").new()
+	panel(Vector2(1,0),Vector2(-280,112),Vector2(258,56)).add_child(hearts)
+	hearts.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	if with_team:
+		guard = text(panel(Vector2(1,0),Vector2(-280,178),Vector2(258,48)),"",17)
+		guard.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint = text(panel(Vector2(0.5,1),Vector2(-370,-78),Vector2(740,57)),"",18)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
@@ -89,7 +88,6 @@ func refresh(run, energy: int, lives := 5):
 	progress.value = 100.0*run.distance/run.course.finish
 	meters.text = "KAPI AÇIK" if exit_open else "Geçide %d m" % ceil(run.course.finish-run.distance)
 	counter.text = "ATP  %d    •    Küre  %d / %d" % [energy,run.collected_count,run.course.useful_count()]
-	var fights: bool = run.course.stage >= run.course.FIRST_VESSEL
 	var kidney: bool = run.course.stage >= run.course.FIRST_KIDNEY and run.course.stage < run.course.FIRST_COORDINATION
 	var last: bool = run.course.stage >= run.course.FIRST_COORDINATION
 	var immune: bool = run.course.stage == run.course.IMMUNE
@@ -109,7 +107,7 @@ func refresh(run, energy: int, lives := 5):
 		hint.text = "Doğru cevap!   •   Yeşil kapıdan koşarak geç."
 		hint.modulate = Color("7bffcb")
 		return
-	hint.text = "Boşluk: Ateş   •   Tıkla veya E: Zıpla   •   İmleç en altta: Dur" if fights and run.mouse_run else "Fare: Tıkla, zıpla   •   İmleci en alta indir, dur" if run.mouse_run else "Koşmak için ekrana tıkla veya WASD tuşlarını kullan"
+	hint.text = "Boşluk: Ateş   •   Tıkla veya E: Zıpla   •   İmleç en altta: Dur" if run.mouse_run else "Koşmak için ekrana tıkla veya WASD tuşlarını kullan"
 	var controls_first: bool = run.distance<3.0 or (run.player.velocity.length()<0.3 and not run.mouse_run)
 	if controls_first:
 		pass
@@ -123,7 +121,7 @@ func refresh(run, energy: int, lives := 5):
 		hint.text = "Küçük mikropları yakala, akyuvar onları yutar. Büyükleri ateşle durdur!" if immune else "Na+ iyonlarını topla. Sinyal onlarla ilerler ve beyne ulaşır."
 	for hazard in run.course.hazards:
 		if hazard.active and hazard.distance>run.distance and hazard.distance<run.distance+15:
-			hint.text = "Mikrop geliyor!   •   BOŞLUK ile ateş et veya yana kaç"
+			hint.text = (run.course.GUT_ENEMIES[run.course.stage] if run.course.stage<run.course.FIRST_VESSEL else "Mikrop")+" geliyor!   •   BOŞLUK ile ateş et veya yana kaç"
 			hint.modulate = Color("ff9aa5")
 			return
 	for obstacle in run.course.barriers:
@@ -144,7 +142,7 @@ func refresh(run, energy: int, lives := 5):
 			if last:
 				hint.text = "Büyük mikrop   •   Dokunma! BOŞLUK ile ateş et" if immune else "Toksin   •   Dokunma! BOŞLUK ile ateş et"
 		elif kind == 0:
-			hint.text = ("Pıhtı" if vessel else ("Böbrek taşı" if kidney else (("Hücre atığı" if immune else "Miyelin kılıf") if last else "Turuncu engel")))+("   •   Koşarken TIKLA veya E ile zıpla" if fights else "   •   Koşarken TIKLA veya BOŞLUK ile zıpla")
+			hint.text = ("Pıhtı" if vessel else ("Böbrek taşı" if kidney else (("Hücre atığı" if immune else "Miyelin kılıf") if last else "Turuncu engel")))+"   •   Koşarken TIKLA veya E ile zıpla"
 			hint.modulate = Color("ffdb75")
 		else:
 			var direction := "sağdan geç  (D / →)" if kind == 1 else "soldan geç  (A / ←)"

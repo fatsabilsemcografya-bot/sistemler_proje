@@ -71,6 +71,15 @@ func place():
 		if spec[1] in [-1,1,course.VALVE]:
 			var way: float = 0.0 if spec[1]==course.VALVE else spec[1]*2.79
 			x = lerpf(x,way,1-smoothstep(1.0,4.0,gap))
+		elif spec[1] == 0 and course.clots.is_empty():
+			# Hop over low obstacles.
+			y += 1.15*(1-smoothstep(0.6,2.2,gap))
+	if course.stage < course.FIRST_VESSEL:
+		# Slip past sliding walls on their open side.
+		for wall in course.moving_walls:
+			var gap := absf(distance+wall.position.z)
+			var shift: float = wall.position.x-course.center(-wall.position.z)
+			x = lerpf(x,-clampf(shift*3.0,-1,1)*2.9,1-smoothstep(1.0,4.0,gap))
 	for clot in course.clots:
 		var top: float = clot.position.y+clot.get_meta("height")*0.5
 		y += maxf(0,top)*(1-smoothstep(0.6,2.2,absf(distance+clot.position.z)))

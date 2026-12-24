@@ -46,8 +46,9 @@ const TRACKS = [
 	[[14,0],[28,1],[42,0],[56,VALVE],[70,0],[84,MOVING],[98,0],[112,-1],[126,0]]
 ]
 # Microbes on the road at the same time, per course.
-const SWARM = {FIRST_VESSEL:2,LUNG:2,8:3,TISSUE:3,IMMUNE:3}
+const SWARM = {0:1,1:1,2:2,3:2,4:2,5:2,FIRST_VESSEL:2,LUNG:2,8:3,TISSUE:3,IMMUNE:3}
 const HORIZON := 34.0
+const GUT_ENEMIES = ["Çürük bakterisi","Boğaz virüsü","Zararlı mikrop","Mide bakterisi","Zararlı bakteri","Zararlı bakteri"]
 var calm_until := 1.0
 var swarm_delay := 0.0
 var last_lane := 0
@@ -143,7 +144,8 @@ func oncoming():
 	for i in SWARM[stage]:
 		var hazard := preload("res://run/hazard.gd").new()
 		add_child(hazard)
-		hazard.build(self,(i+stage)%2==0)
+		# Throat microbes are viruses, the rest of the gut has bacteria.
+		hazard.build(self,(i+stage)%2==0 if stage>=FIRST_VESSEL else stage==1)
 		hazards.append(hazard)
 
 func calm(distance: float):
@@ -192,6 +194,11 @@ func stops_shot(x: float, d: float) -> bool:
 	for spec in track:
 		if absf(spec[0]-d) < 0.5 and spec[1] in [-1,1]:
 			if x*spec[1] < 5.05+level*0.16-HALF_WIDTH:
+				return true
+	if stage < FIRST_VESSEL:
+		# Sliding walls of the gut are solid, not microbes.
+		for wall in moving_walls:
+			if absf(-wall.position.z-d) < 0.5 and absf(wall.position.x-center(d)-x) < 1.91:
 				return true
 	for v in valves:
 		if absf(v.d-d) < 0.5 and v.open < 0.35:

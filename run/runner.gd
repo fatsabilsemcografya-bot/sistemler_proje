@@ -18,7 +18,7 @@ const GRAVITY := 22.0
 const BINDINGS = {
 	"run_up":[KEY_W,KEY_UP], "run_down":[KEY_S,KEY_DOWN],
 	"run_left":[KEY_A,KEY_LEFT], "run_right":[KEY_D,KEY_RIGHT],
-	"run_jump":[KEY_SPACE], "run_leap":[KEY_E], "run_fire":[KEY_SPACE], "run_pause":[KEY_ESCAPE]
+	"run_leap":[KEY_E], "run_fire":[KEY_SPACE], "run_pause":[KEY_ESCAPE]
 }
 @onready var player: CharacterBody3D = $Player
 @onready var course = $Course
@@ -37,8 +37,6 @@ var jump_buffer := 0.0
 var grace := 0.0
 var jump_lock := true
 var safe_time := 0.0
-# Space shoots from the bloodstream on, so jumping moves to E there.
-var jump_action := "run_jump"
 var fire_wait := 0.0
 var shots: Array[Node3D] = []
 var mouse_run := false
@@ -69,8 +67,6 @@ func _ready():
 func start(stage: int, food: int, carried_oxygen := 0, friends := []):
 	oxygen = carried_oxygen
 	course.build(stage)
-	if stage >= course.FIRST_VESSEL:
-		jump_action = "run_leap"
 	course.move_walls(0.0,0.0)
 	mascot.build(food)
 	if not friends.is_empty():
@@ -121,8 +117,6 @@ func mouse_axis() -> Vector2:
 	return Vector2(0.0 if absf(gap)<0.12 else clampf(gap*1.6,-1,1),-1)
 
 func shoot(dt: float):
-	if course.stage < course.FIRST_VESSEL:
-		return
 	fire_wait = maxf(0,fire_wait-dt)
 	var wanted := Input.is_action_pressed("run_fire") and not jump_lock
 	if wanted and fire_wait == 0 and state == State.RUNNING:
@@ -258,7 +252,7 @@ func _physics_process(dt: float):
 		mouse_run = false
 	elif mouse_run:
 		axis = mouse_axis()
-	if not Input.is_action_pressed("run_jump") and not Input.is_action_pressed("run_fire"):
+	if not Input.is_action_pressed("run_leap") and not Input.is_action_pressed("run_fire"):
 		jump_lock = false
 	course.move_walls(clock,distance)
 	move_player(axis, dt)
@@ -271,6 +265,9 @@ func _physics_process(dt: float):
 	shoot(dt)
 	check_danger(dt)
 	if state == State.HURT:
+		return
+	if not rescue.is_empty():
+		# Let a leaping friend land before a guard or the gate takes over.
 		return
 	if state == State.RUNNING and next_stop < course.stops.size() and distance >= course.stops[next_stop]:
 		# A distance crossing catches every lane, including jumps and fast runs.
@@ -315,6 +312,8 @@ func clear_encounter():
 	if state != State.BLOCKED or not guardian.approved:
 		return
 	next_stop += 1
+	# Nobody attacks right after a question.
+	course.calm(distance)
 	state = State.RUNNING
 	jump_lock = true
 	camera.make_current()
@@ -333,7 +332,7 @@ func move_player(axis: Vector2, dt: float):
 	# Brief jump buffering and edge grace keep timing comfortable for beginners.
 	grace = 0.10 if player.is_on_floor() else maxf(0,grace-dt)
 	jump_buffer = maxf(0,jump_buffer-dt)
-	if (Input.is_action_just_pressed(jump_action) or (course.stage<course.FIRST_VESSEL and Input.is_action_just_pressed("run_leap"))) and not jump_lock:
+	if Input.is_action_just_pressed("run_leap") and not jump_lock:
 		jump_buffer = 0.14
 	if jump_buffer>0 and grace>0:
 		player.velocity.y = JUMP
