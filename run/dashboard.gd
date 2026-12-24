@@ -41,13 +41,13 @@ func setup(stage: int, name_of_stage: String, img: Texture2D, food: String):
 	left.add_theme_constant_override("separation",0)
 	identity.add_child(left)
 	text(left,"KOŞUCU  /  "+food,14,"97f5de")
-	text(left,name_of_stage,24)
+	text(left,name_of_stage,24 if name_of_stage.length()<15 else 19)
 	var middle := VBoxContainer.new()
 	middle.add_theme_constant_override("separation",7)
 	panel(Vector2(0.5,0),Vector2(-258,20),Vector2(516,82)).add_child(middle)
 	var row := HBoxContainer.new()
 	middle.add_child(row)
-	text(row,"SİNDİRİM    %02d / 06" % (stage+1),17,"8effe3")
+	text(row,"SİNDİRİM    %02d / 06" % (stage+1) if stage<6 else "DOLAŞIM    %02d / 04" % (stage-5),17,"8effe3")
 	meters = text(row,"",17)
 	meters.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	meters.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -63,24 +63,35 @@ func refresh(run, energy: int):
 	progress.value = 100.0*run.distance/run.course.finish
 	meters.text = "KAPI AÇIK" if exit_open else "Geçide %d m" % ceil(run.course.finish-run.distance)
 	counter.text = "ATP  %d    •    Küre  %d / %d" % [energy,run.collected_count,run.course.pickups.size()]
+	var vessel: bool = run.course.stage >= run.course.FIRST_VESSEL
+	if vessel:
+		counter.text = "ATP  %d    •    O₂  %d" % [energy,run.oxygen]
 	hint.modulate = Color.WHITE
 	if exit_open:
 		hint.text = "Doğru cevap!   •   W veya ↑ ile yeşil kapıdan geç."
 		hint.modulate = Color("7bffcb")
 		return
 	hint.text = "WASD / Yön tuşları    Koş      •      Boşluk    Zıpla      •      Esc    Duraklat"
+	if run.course.stage == run.course.LUNG:
+		hint.text = "Mavi O₂ moleküllerini topla. Alveolden kana oksijen geçiyor."
+	elif run.course.stage == run.course.TISSUE:
+		hint.text = "Mor çekirdekli hücrelere O₂ ulaştır. Hücre onunla ATP üretir." if run.oxygen>0 else "Taşıdığın O₂ bitti. Kalbe dönmek için geçide koş."
 	for obstacle in run.course.barriers:
 		var ahead: float = -obstacle.position.z-run.distance
 		if ahead < -0.5 or ahead > 10.0:
 			continue
-		if obstacle is AnimatableBody3D:
-			hint.text = "Hareketli duvar   •   Genişleyen boşluktan geç"
-			hint.modulate = Color("ecbdff")
-		elif obstacle.position.y<1:
-			hint.text = "Turuncu engel   •   Koşarken BOŞLUK ile zıpla"
+		var kind: int = obstacle.get_meta("kind")
+		if kind == run.course.VALVE:
+			hint.text = "Kapakçık   •   Kalp atışıyla açılınca geç, ardından kapanır"
+			hint.modulate = Color("9dffd9")
+		elif kind == run.course.MOVING:
+			hint.text = "Mikrop yaklaşıyor   •   Genişleyen boşluktan geç" if vessel else "Hareketli duvar   •   Genişleyen boşluktan geç"
+			hint.modulate = Color("c9ff8f") if vessel else Color("ecbdff")
+		elif kind == 0:
+			hint.text = ("Pıhtı" if vessel else "Turuncu engel")+"   •   Koşarken BOŞLUK ile zıpla"
 			hint.modulate = Color("ffdb75")
 		else:
-			var direction := "sağdan geç  (D / →)" if obstacle.position.x < run.course.center(-obstacle.position.z) else "soldan geç  (A / ←)"
-			hint.text = "Mavi duvar   •   "+direction
-			hint.modulate = Color("7af5ff")
+			var direction := "sağdan geç  (D / →)" if kind == 1 else "soldan geç  (A / ←)"
+			hint.text = ("Kolesterol plağı" if vessel else "Mavi duvar")+"   •   "+direction
+			hint.modulate = Color("ffe28a") if vessel else Color("7af5ff")
 		break

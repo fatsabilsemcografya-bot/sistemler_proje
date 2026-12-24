@@ -3,6 +3,10 @@ extends Node3D
 const Parts = preload("res://run/parts.gd")
 const INK = "291632"
 const CREAM = "fff6dc"
+const RED_CELL = 15
+# Oxygen-poor blood is dark red, never blue.
+const BLOOD = ["92203f","f5263a"]
+var cell_parts: Array[MeshInstance3D] = []
 var art := Parts.new()
 var torso := Node3D.new()
 var arms: Array[Node3D] = []
@@ -102,6 +106,13 @@ func build(food: int):
 			part(0.08,0.59,0,0.48,0.18,0.43,"ffe777").rotation.z = 0.25
 			front = 0.41
 			art.disk(torso,Vector3(0,-0.43,0),Vector3(1.47,0.11,1.22),CREAM)
+		RED_CELL:
+			# Thin centre and thick rim: a biconcave disc.
+			cell_parts.append(part(0,0,0,1.12,1.08,0.38,BLOOD[0]))
+			var rim := art.ring(torso,Vector3.ZERO,Vector3(0.68,1.75,0.66),BLOOD[0])
+			rim.rotation.x = PI/2
+			cell_parts.append(rim)
+			front = 0.19
 	for side in [-1,1]:
 		part(side*0.192,face_y+0.04,front-0.03,0.158,0.19,0.15,INK)
 		part(side*0.192-0.02,face_y+0.071,front+0.04,0.047,0.047,0.03,"+ffffff")
@@ -120,6 +131,10 @@ func build(food: int):
 		legs.append(leg)
 	for i in range(-3,4):
 		part(i*0.03,face_y-0.105+0.005*i*i,front+0.005,0.05,0.05,0.06,INK)
+
+func oxygenate(rich: bool):
+	for piece in cell_parts:
+		piece.material_override = art.material(BLOOD[1 if rich else 0])
 
 func part(x,y,z,w,h,d,color) -> MeshInstance3D:
 	return art.ball(torso,Vector3(x,y,z),Vector3(w,h,d),color)

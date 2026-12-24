@@ -12,7 +12,10 @@ const Q = [
  ["Mide","Pepsinin iyi çalıştığı asidik ortamı ayarla.","2","","","Pepsin pH 2 civarında proteinleri daha küçük peptitlere ayırır."],
  ["İnce bağırsak","Safranın küçük damlalara ayırdığı yağı hangi enzim sindirir?","Lipaz","Amilaz","Pepsin","Safra enzim değildir. Lipaz yağları parçalar, villuslar emilim alanını artırır."],
  ["Kalın bağırsak","Kalan su ve minerallerin emildiği son bağırsak durağını işaretle.","Kalın bağırsak","Mide","Yemek borusu","Suyun çoğu ince bağırsakta emilir. Kalın bağırsak kalan suyun bir kısmını alır."],
- ["Kalp","Kalpten dokulara giden kan hangi damarla yola çıkar?","Atardamar","Toplardamar","Lenf damarı","Kalp kanı pompalar. Kılcallarda madde alışverişi olur, toplardamarlar kanı geri getirir."],
+ ["Sağ kalp","Sağ karıncık, oksijence fakir kanı hangi organa pompalar?","Akciğer","Beyin","Mide","Kan sağ kulakçıktan sağ karıncığa geçer. Akciğer atardamarı onu akciğerlere taşır. Kapakçıklar geri akışı önler."],
+ ["Akciğer kılcalları","Oksijen alan kan kalbin hangi odacığına döner?","Sol kulakçık","Sağ kulakçık","Sağ karıncık","Akciğer toplardamarları oksijence zengin kanı sol kulakçığa getirir. Küçük dolaşım burada tamamlanır."],
+ ["Sol kalp ve aort","Kalpten dokulara giden kan hangi damarla yola çıkar?","Atardamar","Toplardamar","Lenf damarı","Kalp kanı pompalar. Kılcallarda madde alışverişi olur, toplardamarlar kanı geri getirir."],
+ ["Vücut kılcalları","Dokulardan dönen kan kalbin hangi odacığına gelir?","Sağ kulakçık","Sol kulakçık","Sol karıncık","Toplardamarlar kanı sağ kulakçığa getirir. Büyük dolaşım burada tamamlanır ve tur yeniden başlar."],
  ["Akciğer","Alveollerden kana geçen hangi gaz oksijenli solunumda kullanılır?","Oksijen","Karbondioksit","Azot","Hücreler oksijenle besinlerden ATP üretir. CO₂ kanla akciğerlere döner."],
  ["Böbrek","Sağlıklı bir nefronda süzüldükten sonra normalde tümü geri emilen madde nedir?","Glikoz","Üre","Kreatinin","Glikoz kana döner. Üre gibi atıkların önemli bir bölümü idrarla uzaklaşır."],
  ["Bağışıklık","Kanda dolaşarak mikroplara karşı savunmaya katılan hücre hangisi?","Akyuvar","Alyuvar","Kas hücresi","Akyuvarlar savunmada görev alır. Alyuvarlar oksijen taşır."],
@@ -36,7 +39,13 @@ var layers = []
 const RUN_SCENE = preload("res://run/Run.tscn")
 const FIRST_OTHER_SYSTEM = 6
 const STOMACH = 3
-const LUNGS = 7
+const LUNGS = 10
+# Digestion and circulation are both played as running courses.
+const RUN_STAGES = 10
+const RED_CELL = 15
+const MIN_OXYGEN = 3
+var oxygen := 0
+var delivered := 0
 var runner
 var dashboard
 var chosen := -1
@@ -137,7 +146,7 @@ func menu():
 	var box = screen("Menu")
 	label(box,"İnsan Vücudu Macerası",42)
 	picture(box,preload("res://cover.png"),360)
-	label(box,"6 parkur  •  9 sürpriz soru  •  11 biyo-geçit")
+	label(box,"10 parkur  •  9 sürpriz soru  •  14 biyo-geçit")
 	button(box,"Hızlı başla   •   Koşucunu seç",quick_start)
 	button(box,"Kendi takımımı kur",lab,"Gold")
 
@@ -214,6 +223,8 @@ func start():
 	mistakes = 0
 	total_collected = 0
 	cleared_guards = 0
+	oxygen = 0
+	delivered = 0
 	science = preload("res://run/science.gd").new()
 	var box = screen("Map")
 	label(box,"Koşucunu seç",34)
@@ -282,7 +293,7 @@ func begin_course():
 	clear()
 	backdrop.hide()
 	runner = put(self,RUN_SCENE.instantiate())
-	runner.start(stage,chosen)
+	runner.start(stage,chosen if stage<FIRST_OTHER_SYSTEM else RED_CELL,oxygen)
 	runner.encounter.connect(meet_guard)
 	runner.reached_gate.connect(quiz)
 	runner.crossed_gate.connect(finish_course)
@@ -323,12 +334,31 @@ func resume_course():
 func show_dashboard():
 	dashboard = put(self,preload("res://run/dashboard.gd").new())
 	layers.append(dashboard)
-	dashboard.setup(stage,Q[stage][0],icon(chosen),FOOD[chosen])
+	if stage < FIRST_OTHER_SYSTEM:
+		dashboard.setup(stage,Q[stage][0],icon(chosen),FOOD[chosen])
+	else:
+		dashboard.setup(stage,Q[stage][0],cell_icon(),"Alyuvar")
 	dashboard.refresh(runner,energy)
 
+func cell_icon() -> Texture2D:
+	var disc := GradientTexture2D.new()
+	disc.fill = GradientTexture2D.FILL_RADIAL
+	disc.fill_from = Vector2(0.5,0.5)
+	disc.fill_to = Vector2(1,0.5)
+	disc.gradient = Gradient.new()
+	disc.gradient.offsets = [0.0,0.4,0.72,0.93,0.98]
+	disc.gradient.colors = [Color("a81a35"),Color("c42a3c"),Color("ff5563"),Color("e0263a"),Color("e0263a00")]
+	return disc
+
 func collect():
-	energy += 1
+	oxygen = runner.oxygen
 	total_collected += 1
+	if stage == runner.course.TISSUE:
+		# Cells use the delivered oxygen to make ATP.
+		delivered += 1
+		energy += 2
+	elif stage != runner.course.LUNG:
+		energy += 1
 
 func toggle_pause():
 	if runner.state not in [runner.State.RUNNING,runner.State.EXIT]:
@@ -343,8 +373,12 @@ func toggle_pause():
 		var box = screen("Menu")
 		label(box,"Mola  •  "+Q[stage][0],32)
 		label(box,"Koş    WASD / Yön tuşları      •      Zıpla    Boşluk")
-		label(box,"Turuncu engelden atla. Mavi duvarı dolaş. Mor duvarın hareketini izle.",18)
-		label(box,"Bir fen nöbetçisi yolunu keserse sorusunu yanıtla.",18)
+		if stage < FIRST_OTHER_SYSTEM:
+			label(box,"Turuncu engelden atla. Mavi duvarı dolaş. Mor duvarın hareketini izle.",18)
+			label(box,"Bir fen nöbetçisi yolunu keserse sorusunu yanıtla.",18)
+		else:
+			label(box,"Pıhtıdan atla. Kolesterol plağını dolaş. Mikroptan kaç.",18)
+			label(box,"Kapakçık kalp atışıyla açılınca geç.",18)
 		button(box,"Devam et   (Esc)",toggle_pause)
 		button(box,"Turu bitir ve menüye dön",abandon,"Coral")
 
@@ -363,15 +397,18 @@ func abandon():
 func finish_course():
 	if runner.state != runner.State.FINISHED:
 		return
+	if stage == runner.course.LUNG:
+		# Blood always leaves the lungs with some oxygen.
+		oxygen = maxi(oxygen,MIN_OXYGEN)
 	remove_course()
 	stage += 1
-	if stage == FIRST_OTHER_SYSTEM:
+	if stage in [FIRST_OTHER_SYSTEM,RUN_STAGES]:
 		route()
 	else:
 		begin_course()
 
 func system_id():
-	return clampi(stage-FIRST_OTHER_SYSTEM+1,0,4)
+	return 0 if stage<FIRST_OTHER_SYSTEM else clampi(stage-RUN_STAGES+2,1,4)
 
 func route():
 	clear()
@@ -379,10 +416,15 @@ func route():
 	label(box,"Vücut haritası",36)
 	silhouette(box)
 	for i in 5:
-		var line = ["Ağız → Yutak → Yemek borusu → Mide → İnce bağırsak → Kalın bağırsak","Kalp ve damarlar","Alveoller ve mitokondri","Nefron","Bağışıklık ve sinir sistemi"][i]
+		var line = ["Ağız → Yutak → Yemek borusu → Mide → İnce bağırsak → Kalın bağırsak","Sağ kalp → Akciğer kılcalları → Sol kalp ve aort → Vücut kılcalları","Alveoller ve mitokondri","Nefron","Bağışıklık ve sinir sistemi"][i]
 		var l = label(box,SYSTEMS[i]+"    •    "+line)
 		l.modulate = Color("64ffcc") if i == system_id() else (Color.WHITE if i < system_id() else Color("a4b9ca"))
-	button(box,Q[stage][0]+" geçidine gir",quiz)
+	if stage < RUN_STAGES:
+		label(box,"Besinin sindirildi. Şimdi bir alyuvarsın!   Akciğerde O₂ topla, vücut hücrelerine ulaştır.",20).modulate = Color("ffda74")
+		label(box,"Pıhtıdan atla   •   Kolesterol plağını dolaş   •   Mikroptan kaç   •   Kapakçık açılınca geç",18)
+		go = button(box,Q[stage][0]+" parkuruna başla",begin_course)
+	else:
+		go = button(box,Q[stage][0]+" geçidine gir",quiz)
 
 func silhouette(box):
 	var v = put(box,Control.new())
@@ -399,7 +441,7 @@ func _process(dt):
 		stats.text = "ATP %d     Kalkan %d     Rezerv %d sn     Kombo ×%d" % [energy,shield,ceil(reserve),combo]
 
 func quiz():
-	if stage < FIRST_OTHER_SYSTEM and (runner == null or runner.state != runner.State.QUESTION):
+	if stage < RUN_STAGES and (runner == null or runner.state != runner.State.QUESTION):
 		return
 	clear()
 	var hud = screen("HUD")
@@ -415,7 +457,7 @@ func quiz():
 	silhouette(top)
 	var col = put(top,VBoxContainer.new())
 	var q = Q[stage]
-	label(col,"%02d / 11    •    %s    /    %s" % [stage+1,SYSTEMS[system_id()],q[0]],24)
+	label(col,"%02d / %d    •    %s    /    %s" % [stage+1,Q.size(),SYSTEMS[system_id()],q[0]],24)
 	stats = label(col,"")
 	var bar = put(col,ProgressBar.new())
 	bar.max_value = Q.size()
@@ -436,7 +478,7 @@ func quiz():
 			mol.modulate = [Color("ffd166"),Color("ff958b"),Color("c6afff")][g]
 			bounce(mol,1.05)
 	var box = screen("Quiz")
-	if stage == FIRST_OTHER_SYSTEM:
+	if system_id() == 1:
 		var pulse = top.get_child(0)
 		pulse.pivot_offset = Vector2(35,55)
 		var beat = pulse.create_tween().set_loops()
@@ -464,7 +506,7 @@ func quiz():
 	frame.modulate.a = 0.48
 	box.custom_minimum_size.x = 880
 	if stage >= FIRST_OTHER_SYSTEM:
-		label(box,["Glikoz ve amino asitler kana, uzun zincirli yağların çoğu önce lenfe geçer.","Alveol → kan → hücre → mitokondri   •   CO₂ ters yönde yol alır.","Nefron   •   Süzülme → geri emilim ve salgılama → idrar","Savunma hücreleri kan ve lenf yoluyla dolaşır.","Kaslar çalıştıkça oksijen ve enerji ihtiyacı artar."][stage-FIRST_OTHER_SYSTEM],17)
+		label(box,["Vücuttan gelen kan   →   sağ kulakçık   →   sağ karıncık","Alveoldeki O₂ kana, kandaki CO₂ alveole geçer.","Sol kulakçık   →   sol karıncık   →   aort","Kılcallarda O₂ ve besin hücreye, CO₂ ve atıklar kana geçer.","Alveol → kan → hücre → mitokondri   •   CO₂ ters yönde yol alır.","Nefron   •   Süzülme → geri emilim ve salgılama → idrar","Savunma hücreleri kan ve lenf yoluyla dolaşır.","Kaslar çalıştıkça oksijen ve enerji ihtiyacı artar."][stage-FIRST_OTHER_SYSTEM],17)
 	label(box,q[1],23)
 	if stage == STOMACH:
 		var ph = label(box,"pH 7")
@@ -490,7 +532,7 @@ func quiz():
 	feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var next_text = "Geçitten ilerle"
 	if runner != null:
-		next_text = "Kapıyı aç   →   " + (Q[stage+1][0] if stage+1<FIRST_OTHER_SYSTEM else "Sistemler haritası")
+		next_text = "Kapıyı aç   →   " + (Q[stage+1][0] if stage+1 not in [FIRST_OTHER_SYSTEM,RUN_STAGES] else "Sistemler haritası")
 	elif stage==Q.size()-1:
 		next_text = "Karnemi gör"
 	go = button(box,next_text,advance)
@@ -555,9 +597,9 @@ func report():
 	clear()
 	var box = screen("Report")
 	label(box,"Sistemler karnesi",36)
-	label(box,FOOD[chosen]+"   •   6 parkur tamamlandı   •   %d küre toplandı" % total_collected)
-	label(box,"Fen nöbetçileri   •   %d / 9 soru çözüldü" % cleared_guards)
-	label(box,"11 / 11 geçit açıldı    •    %d tekrar    •    En iyi kombo ×%d" % [mistakes,best])
+	label(box,FOOD[chosen]+"   •   %d parkur tamamlandı   •   %d küre toplandı" % [RUN_STAGES,total_collected])
+	label(box,"Fen nöbetçileri   •   %d / 9 soru çözüldü   •   Hücrelere ulaşan O₂   %d" % [cleared_guards,delivered])
+	label(box,"%d / %d geçit açıldı    •    %d tekrar    •    En iyi kombo ×%d" % [Q.size(),Q.size(),mistakes,best])
 	label(box,"ATP %d   •   Kalan kalkan %d   •   Rezerv %d sn" % [energy,shield,ceil(reserve)])
 	for i in 3:
 		label(box,"%s   × %d" % [GROUPS[i],count_groups[i]])

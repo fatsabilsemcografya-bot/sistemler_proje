@@ -23,6 +23,7 @@ var state := State.RUNNING
 var paused := false
 var distance := 0.0
 var collected_count := 0
+var oxygen := 0
 var next_stop := 0
 var guardian
 var encounter_camera: Camera3D
@@ -43,9 +44,12 @@ func _ready():
 				InputMap.action_add_event(action,event)
 	add_child(sound)
 
-func start(stage: int, food: int):
+func start(stage: int, food: int, carried_oxygen := 0):
+	oxygen = carried_oxygen
 	course.build(stage)
+	course.move_walls(0.0,0.0)
 	mascot.build(food)
+	mascot.oxygenate(oxygen>0)
 	update_view(1.0)
 
 func _physics_process(dt: float):
@@ -158,7 +162,7 @@ func update_view(dt: float):
 	$Shadow.scale = Vector3.ONE*(1.0-0.18*player.position.y)
 	for obstacle in course.barriers:
 		obstacle.visible = obstacle.position.z < player.position.z+0.87
-		if obstacle.position.y<1 and absf(obstacle.position.z-player.position.z)<0.68 and player.position.y>0.78:
+		if obstacle.get_meta("kind")==0 and absf(obstacle.position.z-player.position.z)<0.68 and player.position.y>0.78:
 			$Shadow.position.y = 0.93
 
 func update_pickups():
@@ -167,6 +171,14 @@ func update_pickups():
 			continue
 		token.rotation.y = 0.56*sin(clock*3.3+token.position.z)
 		if token.position.distance_squared_to(player.position+Vector3.UP*0.85)<1.04:
+			if course.stage == course.TISSUE:
+				# Delivery needs cargo from the lungs.
+				if oxygen == 0:
+					continue
+				oxygen -= 1
+			elif course.stage == course.LUNG:
+				oxygen += 1
+			mascot.oxygenate(oxygen>0)
 			token.hide()
 			sparkle(token.position)
 			collected_count += 1

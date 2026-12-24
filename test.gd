@@ -4,7 +4,7 @@ var game
 var failures := 0
 var seen := {}
 var hosts := [0,0,0]
-var expected_route := ["Ağız","Yutak","Yemek borusu","Mide","İnce bağırsak","Kalın bağırsak"]
+var expected_route := ["Ağız","Yutak","Yemek borusu","Mide","İnce bağırsak","Kalın bağırsak","Sağ kalp","Akciğer kılcalları","Sol kalp ve aort","Vücut kılcalları"]
 
 func _initialize():
 	call_deferred("run")
@@ -123,10 +123,10 @@ func solve_encounter(run):
 func play_course(index: int):
 	var run = game.runner
 	var track = run.course.TRACKS[index]
-	verify(run.course.finish==98+14*index,"Course length")
+	verify(run.course.finish==(98+14*index if index<6 else [112,112,126,126][index-6]),"Course length")
 	for j in range(1,track.size()):
 		verify(track[j][0]-track[j-1][0]>=12,"Obstacles too close")
-	verify(run.course.stops.size()==(1 if index<3 else 2),"Missing stops")
+	verify(run.course.stops.size()==[1,1,1,2,2,2,0,0,0,0][index],"Missing stops")
 	verify(game.Q[index][0] == expected_route[index],"Wrong stop")
 	verify(run.course.door.collision_layer != 0,"Gate initially open")
 	verify(game.chosen == 11 and run.mascot.torso.get_child_count()>0,"Lost runner")
@@ -143,10 +143,16 @@ func play_course(index: int):
 		await tick(8)
 		verify(is_equal_approx(before,run.distance),"Pause failed")
 		game.toggle_pause()
+	var in_vessel: bool = index>=run.course.FIRST_VESSEL
+	var energy_before: int = game.energy
+	var oxygen_before: int = game.oxygen
+	if in_vessel:
+		verify(run.mascot.cell_parts.size()==2,"Runner should be a red blood cell")
+		await check_valve(run)
 	var jumped := false
 	var lateral := false
 	var previous_wall_x := 0.0
-	if index>0:
+	if not run.course.moving_walls.is_empty():
 		var wall = run.course.moving_walls[0]
 		previous_wall_x = wall.position.x
 		await tick(18)
@@ -164,7 +170,7 @@ func play_course(index: int):
 			var ahead: float = obstacle[0]-run.distance
 			if ahead < -1.1:
 				continue
-			target = 3.20 if obstacle[1]==run.course.MOVING else obstacle[1]*2.79
+			target = 3.20 if obstacle[1]==run.course.MOVING else (0.0 if obstacle[1]==run.course.VALVE else obstacle[1]*2.79)
 			should_jump = obstacle[1]==0 and ahead>0 and ahead<2.9 and run.player.is_on_floor()
 			break
 		if run.next_stop < run.course.stops.size():
@@ -184,7 +190,46 @@ func play_course(index: int):
 	verify(jumped and lateral,"Need to jump and strafe")
 	verify(game.active and run.state==run.State.QUESTION,"Missed question at "+str(run.player.position))
 	verify(run.collected_count>0,"ATP not collected")
+	for v in run.course.valves:
+		verify(v.passed and v.open==0.0,"Valve should seal behind the runner")
+	for clot in run.course.clots:
+		verify(is_equal_approx(clot.position.y,clot.get_meta("height")*0.5),"Clot never rose")
+	if index==run.course.LUNG:
+		verify(game.oxygen==run.collected_count and game.energy==energy_before,"Lungs should load oxygen only")
+	elif index==run.course.TISSUE:
+		verify(game.oxygen==oxygen_before-run.collected_count and game.oxygen>=0,"Oxygen not delivered")
+		verify(game.energy==energy_before+2*run.collected_count and game.delivered==run.collected_count,"Cells made no ATP")
 	print(expected_route[index],"  distance=",run.distance,"  pickups=",run.collected_count)
+
+func check_valve(run):
+	# Sample whole beats far from the runner, then return the clock to its start.
+	for v in run.course.valves:
+		var low := 1.0
+		var high := 0.0
+		for i in 60:
+			run.course.move_walls(i*0.05,0.0)
+			low = minf(low,v.open)
+			high = maxf(high,v.open)
+		verify(low==0.0 and high==1.0,"Valve must fully open and close")
+		# A runner between the leaflets keeps them open.
+		v.open = 1.0
+		for i in 60:
+			run.course.move_walls(i*0.05,v.d)
+			verify(v.open==1.0,"Valve closed on the runner")
+		v.open = 0.0
+	for v in run.course.valves:
+		v.passed = false
+	if run.course.stage==run.course.TISSUE:
+		# An empty cell must not deliver.
+		var cargo = run.oxygen
+		var token = run.course.pickups[0]
+		var home = token.position
+		run.oxygen = 0
+		token.position = run.player.position+Vector3.UP*0.85
+		run.update_pickups()
+		verify(token.visible and run.collected_count==0,"Delivered without oxygen")
+		token.position = home
+		run.oxygen = cargo
 
 func solve(index: int):
 	game.answer("x")
@@ -212,7 +257,7 @@ func solve(index: int):
 	verify(not game.active and game.solved and game.go.visible,"Correct answer ignored")
 	await check_layout()
 	game.go.pressed.emit()
-	if index<6:
+	if index<10:
 		verify(game.stage==index and game.runner.course.door.collision_layer==0,"Must exit through open gate")
 		key("run_up",true)
 		for frame in 65:
@@ -250,18 +295,24 @@ func run():
 	await check_layout()
 	game.go.pressed.emit()
 	for i in game.Q.size():
-		if i < 6:
+		if i == 6:
+			verify(game.runner==null and game.layers.back().name=="Map","Circulation needs an introduction")
+			await check_layout()
+			game.quiz()
+			verify(not game.active,"Quiz opened before the run")
+			game.go.pressed.emit()
+		if i < 10:
 			await play_course(i)
 			if not game.active:
 				quit(1)
 				return
-		elif i<10:
+		elif i<13:
 			await check_layout()
 			game.quiz()
 		verify(game.stage==i,"Wrong index")
 		await solve(i)
 	await check_layout()
-	verify(game.layers.back().name=="Report" and game.mistakes==20 and game.cleared_guards==9 and hosts==[3,3,3],"Incorrect report")
+	verify(game.layers.back().name=="Report" and game.mistakes==23 and game.cleared_guards==9 and hosts==[3,3,3],"Incorrect report")
 	game.menu()
 	game.quick_start()
 	game.go.pressed.emit()
