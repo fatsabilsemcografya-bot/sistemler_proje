@@ -5,9 +5,12 @@ from PIL import Image
 HERE = Path(__file__).parent
 ROOT = HERE.parent.parent
 CELL = 384
-# Sıra, game.gd içindeki FOOD ve HERO dizileriyle aynı olmalı.
+# Sıra, game.gd içindeki FOOD ve HERO, run.gd içindeki ART dizileriyle aynı olmalı.
 FOODS = "elma ekmek muz yulaf makarna yumurta yogurt mercimek balik badem zeytinyagi avokado ceviz tereyagi chia".split()
 HEROES = "amilaz pepsin lipaz su alyuvar oksi karbo mito glikoz ure akyuvar mikrop sinyal noron toz".split()
+
+RUN = [f"kos{i}" for i in range(8)] + ["hava", "mukus", "kil", "duman"]
+WORLDS = "burun soluk akciger".split()
 
 def load(name, size):
     return Image.open(HERE / "out" / f"{name}.png").convert("RGBA").resize((size, size), Image.LANCZOS)
@@ -28,3 +31,10 @@ for x, y, size, name in [
 ]:
     team.alpha_composite(load(name, size), (x, y))
 team.save(ROOT / "team.png", optimize=True)
+
+sheet = Image.new("RGBA", (320 * 4, 320 * 3))
+for i, name in enumerate(RUN):
+    sheet.paste(load(name, 304), (i % 4 * 320 + 8, i // 4 * 320 + 8))
+sheet.save(ROOT / "run.png", optimize=True)
+for name in WORLDS:
+    Image.open(HERE / "out" / f"{name}.png").convert("RGB").resize((1280, 720), Image.LANCZOS).save(ROOT / f"run_{name}.webp", quality=88)

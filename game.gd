@@ -2,24 +2,25 @@ extends Node2D
 
 const FOOD = ["Elma","Tam buğday ekmeği","Muz","Yulaf","Makarna","Yumurta","Yoğurt","Mercimek","Balık","Badem","Zeytinyağı","Avokado","Ceviz","Tereyağı","Chia tohumu"]
 # Atlas sırası: 0-14 FOOD (foods.png), 15-29 HERO (heroes.png)
-const HERO = ["Amilaz","Pepsin","Lipaz","Su damlası","Alyuvar","Oksi","Karbo","Mitokondri","Glikoz","Üre","Akyuvar","Mikrop","Sinir sinyali","Nöron","Toz Canavarı"]
+const HERO = ["Tükürük enzimi","Mide enzimi","Pankreas enzimi","Su damlası","Alyuvar","Oksi","Karbo","Mitokondri","Glikoz","Üre","Akyuvar","Mikrop","Sinir sinyali","Nöron","Toz Canavarı"]
 # Her geçitte [yardım isteyen, geçit açılınca katılan dost]
-const CAST = [[1,15],[2,28],[5,16],[10,17],[14,18],[23,19],[22,20],[24,23],[26,25],[21,27]]
+const CAST = [[1,15],[2,28],[5,16],[10,17],[14,18],[23,19],[21,20],[24,23],[26,25],[19,22]]
 const GROUPS = ["Karbonhidrat","Protein","Yağ"]
 const TINT = ["Gold","Coral","Purple"]
-const SYSTEMS = ["Sindirim","Dolaşım","Solunum","Boşaltım","Koordinasyon"]
+const SYSTEMS = ["Sindirim","Dolaşım","Solunum","Boşaltım","Kan ve dayanışma"]
 # Durak, görev, doğru yanıt, diğer seçenekler, açıklama
+# 7. sınıf Fen Bilimleri, 3. ünite: Vücudumuzdaki Sistemler (FB.7.3.1 - FB.7.3.9)
 const Q = [
- ["Ağız","Nişastalı ekmeğe uygun enzimi sürükle veya seç.","Amilaz","Lipaz","Pepsin","Dişler besini küçültür. Tükürük amilazı nişastayı parçalamaya başlar."],
- ["Yemek borusu","Lokmayı mideye taşıyan kas dalgalarına ne denir?","Peristaltizm","Difüzyon","Süzülme","Ardışık kasılmalar lokmayı yer çekimine karşı bile ilerletebilir."],
- ["Mide","Pepsinin iyi çalıştığı asidik ortamı ayarla.","2","","","Pepsin pH 2 civarında proteinleri daha küçük peptitlere ayırır."],
- ["İnce bağırsak","Safranın küçük damlalara ayırdığı yağı hangi enzim sindirir?","Lipaz","Amilaz","Pepsin","Safra enzim değildir. Lipaz yağları parçalar, villuslar emilim alanını artırır."],
- ["Kalın bağırsak","Kalan su ve minerallerin emildiği son bağırsak durağını işaretle.","Kalın bağırsak","Mide","Yemek borusu","Suyun çoğu ince bağırsakta emilir. Kalın bağırsak kalan suyun bir kısmını alır."],
- ["Kalp","Kalpten dokulara giden kan hangi damarla yola çıkar?","Atardamar","Toplardamar","Lenf damarı","Kalp kanı pompalar. Kılcallarda madde alışverişi olur, toplardamarlar kanı geri getirir."],
- ["Akciğer","Alveollerden kana geçen hangi gaz oksijenli solunumda kullanılır?","Oksijen","Karbondioksit","Azot","Hücreler oksijenle besinlerden ATP üretir. CO₂ kanla akciğerlere döner."],
- ["Böbrek","Sağlıklı bir nefronda süzüldükten sonra normalde tümü geri emilen madde nedir?","Glikoz","Üre","Kreatinin","Glikoz kana döner. Üre gibi atıkların önemli bir bölümü idrarla uzaklaşır."],
- ["Bağışıklık","Kanda dolaşarak mikroplara karşı savunmaya katılan hücre hangisi?","Akyuvar","Alyuvar","Kas hücresi","Akyuvarlar savunmada görev alır. Alyuvarlar oksijen taşır."],
- ["Sinir sistemi","Koşarken solunumu düzenleyen beyin sapı hangi sisteme aittir?","Sinir sistemi","Sindirim","Boşaltım","Sinir sistemi kalp ve solunumu düzenler. Kan, sindirimden gelen glikozu ve O₂’yi hücreye taşır."]
+ ["Ağız","Ekmeğin kimyasal sindirimini ağızda başlatan enzimi sürükle veya seç.","Tükürük enzimi","Mide enzimi","Pankreas enzimi","Dişler ekmeği küçültür, bu fiziksel sindirimdir. Tükürükteki enzim kimyasal sindirimi başlatır."],
+ ["Yemek borusu","Yemek borusu lokmayı mideye nasıl iletir?","Kasılıp gevşeyerek","Enzim salgılayarak","Besini emerek","Yemek borusunun kasları sırayla kasılıp gevşer ve lokmayı mideye doğru iter."],
+ ["Mide","Besinin yolculuğunda ağız 1. duraksa mide kaçıncı duraktır?","4","","","Sıra ağız, yutak, yemek borusu ve midedir. Mide besini hem çalkalar hem de mide öz suyuyla sindirir."],
+ ["İnce bağırsak","Yağların fiziksel sindirimini sağlayan safrayı hangi organ üretir?","Karaciğer","Pankreas","Mide","Safra yağları küçük damlalara ayırır. Pankreas enzimleri ince bağırsakta kimyasal sindirimi sürdürür."],
+ ["Kalın bağırsak","Kalın bağırsakta besin artıklarından hangisi geri emilir?","Su ve mineraller","Oksijen","Safra","Kalın bağırsak kalan suyun ve minerallerin bir kısmını emer. Artıklar anüsten atılır."],
+ ["Kalp","Kanı kalpten vücuda taşıyan damar hangisidir?","Atardamar","Toplardamar","Kılcal damar","Kalp kanı pompalar. Kılcal damarlarda madde alışverişi olur, toplardamarlar kanı kalbe getirir."],
+ ["Akciğer","Nefes aldığımızda akciğerlerden kana hangi gaz geçer?","Oksijen","Karbondioksit","Azot","Akciğerlerde oksijen kana geçer, karbondioksit ise kandan akciğere geçip dışarı verilir."],
+ ["Böbrek","Böbreklerde oluşan idrarı idrar kesesine hangi yapı taşır?","Üreter (idrar borusu)","Üretra (idrar kanalı)","Yemek borusu","İdrar üreterle mesaneye (idrar kesesi) taşınır, üretradan dışarı atılır."],
+ ["Kan hücreleri","Mikroplara karşı vücudu savunan kan hücresi hangisidir?","Akyuvar","Alyuvar","Kan pulcuğu","Akyuvarlar vücudu savunur, alyuvarlar oksijen taşır, kan pulcukları kanın pıhtılaşmasını sağlar."],
+ ["Kan bağışı","Gönüllü kan bağışı için hangi kuruma başvurulur?","Türk Kızılay","Yeşilay","AFAD","Türk Kızılay kan bağışlarını toplar. Yeşilay ise bağımlılıkla mücadele eder."]
 ]
 var deck = []
 var count_groups = [0,0,0]
@@ -36,9 +37,11 @@ var stats: Label
 var go: Button
 var tube: HBoxContainer
 var friend: Control
+var air = 0 # Koşuda toplanan oksijen baloncukları
 var layers = []
 
 func _ready():
+	ThemeDB.fallback_font.fallbacks = [preload("res://symbols.ttf")] # Tarayıcıda ok işaretleri için (DejaVu Sans alt kümesi)
 	for i in 3:
 		var p = Parallax2D.new()
 		add_child(p)
@@ -138,6 +141,15 @@ func menu():
 	picture(box,preload("res://team.png"),360).custom_minimum_size.x = 780
 	label(box,"15 besin  •  5 sistem görevi  •  10 biyo-geçit  •  30 karakter")
 	button(box,"Maceraya başla",lab)
+	button(box,"Koşuyu dene",try_run,"Gold")
+
+# Menüden doğrudan koşu: dengeli takımla solunum geçidinden başlar
+func try_run():
+	lab()
+	balanced()
+	start()
+	stage = 6
+	run()
 
 func lab():
 	clear()
@@ -147,6 +159,7 @@ func lab():
 	combo = 0
 	best = 0
 	mistakes = 0
+	air = 0
 	var box = screen("Lab")
 	label(box,"Besin Seçim Laboratuvarı",32)
 	label(box,"Her gruptan en az bir seçim yap. Tekrar serbest. Öneri 5 + 5 + 5.")
@@ -189,7 +202,7 @@ func refresh():
 	for i in deck:
 		count_groups[i/5] += 1
 		picture(tube,icon(i),52).tooltip_text = FOOD[i]
-	stats.text = "%d / 15     Karbonhidrat %d  •  ATP +%d      Protein %d  •  Kalkan +%d      Yağ %d  •  Rezerv %d sn" % [deck.size(),count_groups[0],count_groups[0]*4,count_groups[1],count_groups[1],count_groups[2],count_groups[2]*5]
+	stats.text = "%d / 15     Karbonhidrat %d  •  Enerji +%d      Protein %d  •  Kalkan +%d      Yağ %d  •  Rezerv %d sn" % [deck.size(),count_groups[0],count_groups[0]*4,count_groups[1],count_groups[1],count_groups[2],count_groups[2]*5]
 	go.disabled = deck.size()!=15 or count_groups.has(0)
 	go.modulate.a = 0.45 if go.disabled else 1.0
 
@@ -211,10 +224,22 @@ func route():
 	silhouette(top)
 	picture(top,icon(CAST[stage][0]),110)
 	for i in 5:
-		var line = ["Ağız → Yemek borusu → Mide → İnce bağırsak → Kalın bağırsak","Kalp ve damarlar","Alveoller ve mitokondri","Nefron","Bağışıklık ve sinir sistemi"][i]
+		var line = ["Ağız → Yutak → Yemek borusu → Mide → İnce bağırsak → Kalın bağırsak","Kalp ve damarlar","Burun → Yutak → Gırtlak → Soluk borusu → Akciğerler","Böbrekler ve idrar yolları","Kan hücreleri ve kan bağışı"][i]
 		var l = label(box,SYSTEMS[i]+"    •    "+line)
 		l.modulate = Color("64ffcc") if i == system_id() else (Color.WHITE if i < system_id() else Color("a4b9ca"))
-	button(box,Q[stage][0]+" geçidine gir",quiz)
+	if stage == 6:
+		button(box,"Oksi'nin Nefes Koşusu'na başla",run)
+	else:
+		button(box,Q[stage][0]+" geçidine gir",quiz)
+
+# Akciğer geçidinden önceki koşu; bitince quiz() çağrılır
+func run():
+	clear()
+	var r = preload("res://run.gd").new()
+	r.game = self
+	layers.append(r)
+	add_child(r)
+	return r
 
 func silhouette(box):
 	var v = put(box,Control.new())
@@ -226,7 +251,7 @@ func silhouette(box):
 func _process(dt):
 	if active:
 		reserve = maxf(0,reserve-dt)
-		stats.text = "ATP %d     Kalkan %d     Rezerv %d sn     Kombo ×%d" % [energy,shield,ceil(reserve),combo]
+		stats.text = "Enerji %d     Kalkan %d     Rezerv %d sn     Kombo ×%d" % [energy,shield,ceil(reserve),combo]
 
 func quiz():
 	clear()
@@ -293,16 +318,17 @@ asidi"][g],15)
 	frame.show_behind_parent = true
 	box.custom_minimum_size.x = 880
 	if stage >= 5:
-		label(box,["Glikoz ve amino asitler kana, uzun zincirli yağların çoğu önce lenfe geçer.","Alveol → kan → hücre → mitokondri   •   CO₂ ters yönde yol alır.","Nefron   •   Süzülme → geri emilim ve salgılama → idrar","Savunma hücreleri kan ve lenf yoluyla dolaşır.","Kaslar çalıştıkça oksijen ve enerji ihtiyacı artar."][stage-5],17)
+		label(box,["Sindirilen besinler kana karışır ve damarlarla hücrelere taşınır.","Burun → yutak → gırtlak → soluk borusu → akciğerler","Böbrekler kandaki atık maddeleri süzerek idrarı oluşturur.","Kanda farklı görevleri olan kan hücreleri bulunur.","Bağışlanan kan, ihtiyacı olan hastalara umut olur."][stage-5],17)
 	label(box,q[1],23)
 	if stage == 2:
-		var ph = label(box,"pH 7")
+		var ph = label(box,"1. durak")
 		var slider = put(box,HSlider.new())
-		slider.max_value = 14
-		slider.value = 7
-		slider.tick_count = 15
-		slider.value_changed.connect(func(v): ph.text = "pH %d" % v)
-		button(box,"pH değerini dene",func(): answer(str(int(slider.value))))
+		slider.min_value = 1
+		slider.max_value = 7
+		slider.value = 1
+		slider.tick_count = 7
+		slider.value_changed.connect(func(v): ph.text = "%d. durak" % v)
+		button(box,"Bu durağı dene",func(): answer(str(int(slider.value))))
 	else:
 		if stage == 0:
 			var drop = label(box,"▼   EKMEK   •   Enzimi buraya bırak   ▼")
@@ -370,7 +396,7 @@ func report():
 	var box = screen("Report")
 	label(box,"Sistemler karnesi",36)
 	label(box,"10 / 10 geçit açıldı    •    %d tekrar    •    En iyi kombo ×%d" % [mistakes,best])
-	label(box,"ATP %d   •   Kalan kalkan %d   •   Rezerv %d sn" % [energy,shield,ceil(reserve)])
+	label(box,"Enerji %d   •   Kalan kalkan %d   •   Rezerv %d sn   •   Oksijen baloncuğu %d" % [energy,shield,ceil(reserve),air])
 	for i in 3:
 		label(box,"%s   × %d" % [GROUPS[i],count_groups[i]])
 	label(box,"Yeni dostların")

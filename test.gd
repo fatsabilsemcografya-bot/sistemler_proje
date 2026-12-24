@@ -11,6 +11,35 @@ func check_layout(game):
 		print(l.name,r)
 		assert(Rect2(0,0,1280,720).encloses(r))
 
+# Koşuyu gerçek zamanı beklemeden, sabit adımlarla oynar
+func play_run(game):
+	var r = game.run()
+	r.set_process(false)
+	var wrong_done = false
+	var steps = 0
+	while not r.over:
+		steps += 1
+		assert(steps < 60*240)
+		if r.gate:
+			var target = r.gate.names.find(r.STOPS[r.stop][3][0])
+			if not wrong_done and r.stop == 1:
+				target = (target+1)%3
+			if r.lane != target:
+				r.move(signi(target-r.lane))
+		else:
+			for item in r.items: # Üç şeritten biri her zaman açık olmalı
+				if item.block and item.lane == r.lane and item.node.position.x-r.HERO_X < 260 and item.node.position.x > r.HERO_X:
+					var free = [0,1,2].filter(func(l): return not r.items.any(func(o): return o.block and o.lane == l and absf(o.node.position.x-item.node.position.x) < 200))
+					assert(not free.is_empty())
+					r.move(signi(free[0]-r.lane))
+					break
+		var before = r.wrong
+		r.step(1.0/60)
+		wrong_done = wrong_done or r.wrong > before
+	assert(r.wrong == 1 and r.stop == r.STOPS.size() and game.air > 0)
+	print("RUN ",steps/60," sn, baloncuk ",game.air,", çarpma ",r.hits)
+	assert(game.layers.back().name == "Quiz")
+
 func run():
 	var game = load("res://Main.tscn").instantiate()
 	root.add_child(game)
@@ -27,15 +56,18 @@ func run():
 	for i in 10:
 		if game.layers.back().name == "Map":
 			await check_layout(game)
-			game.quiz()
+			if i == 6:
+				play_run(game)
+			else:
+				game.quiz()
 		assert(game.stage == i and not game.friend.visible)
 		game.answer("x")
 		assert(game.active and game.combo == 0)
 		if i == 0:
-			game.feedback.get_parent().get_child(1)._drop_data(Vector2.ZERO,"Amilaz")
+			game.feedback.get_parent().get_child(1)._drop_data(Vector2.ZERO,game.Q[0][2])
 		elif i == 2:
 			var stack = game.feedback.get_parent()
-			stack.get_child(2).value = 2
+			stack.get_child(2).value = int(game.Q[2][2])
 			stack.get_child(3).pressed.emit()
 		else:
 			game.answer(game.Q[i][2])

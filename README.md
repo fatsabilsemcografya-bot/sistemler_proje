@@ -23,15 +23,15 @@ Canlı kaynak taraması yapılmadı. Bu özet, sağlanan tasarım belgesindeki y
 Her gruptan en az bir kartla 15 seçime ulaş. Tekrar seçebilir veya dengeli doldurabilirsin.
 Örnek değerler 100 gramda yaklaşık gramdır ve çeşide, pişirmeye göre değişir.
 Kart tek bir besin öğesini izler. Örneğin bademin yağ miktarı protein miktarından fazladır.
-Oyun puanları gerçek ATP, süre veya porsiyon ölçümü değildir.
+Oyun puanları gerçek enerji, süre veya porsiyon ölçümü değildir.
 
 |Kart|İzlenen öğe (g)|Organ ve enzim|Katkı|
 |---|---|---|---|
-|Elma|14 karbonhidrat|İnce bağırsak, sakkaraz (sakkaroz için)|4 ATP|
-|Tam buğday ekmeği|43 karbonhidrat|Ağız ve ince bağırsak, amilaz|4 ATP|
-|Muz|23 karbonhidrat|Ağız ve ince bağırsak, amilaz (nişasta)|4 ATP|
-|Yulaf (kuru)|66 karbonhidrat|Ağız ve ince bağırsak, amilaz|4 ATP|
-|Makarna (pişmiş)|31 karbonhidrat|Ağız ve ince bağırsak, amilaz|4 ATP|
+|Elma|14 karbonhidrat|İnce bağırsak, sakkaraz (sakkaroz için)|4 enerji|
+|Tam buğday ekmeği|43 karbonhidrat|Ağız ve ince bağırsak, amilaz|4 enerji|
+|Muz|23 karbonhidrat|Ağız ve ince bağırsak, amilaz (nişasta)|4 enerji|
+|Yulaf (kuru)|66 karbonhidrat|Ağız ve ince bağırsak, amilaz|4 enerji|
+|Makarna (pişmiş)|31 karbonhidrat|Ağız ve ince bağırsak, amilaz|4 enerji|
 |Yumurta|13 protein|Mide, pepsin → ince bağırsak, proteazlar|1 kalkan|
 |Yoğurt|4 protein|Mide, pepsin → ince bağırsak, proteazlar|1 kalkan|
 |Mercimek (haşlanmış)|9 protein|Mide, pepsin → ince bağırsak, proteazlar|1 kalkan|
@@ -44,8 +44,27 @@ Oyun puanları gerçek ATP, süre veya porsiyon ölçümü değildir.
 |Chia tohumu|31 yağ|İnce bağırsak, pankreas lipazı|5 sn|
 
 Serbest glikoz ve fruktoz doğrudan emilebilir. Glikoz, amino asit ve yağ asidi etiketleri temsilîdir.
-Yanlış cevap bir ATP götürür ve varsa bir kalkan tüketir. Kalkan ve süre birlikte tükenmişse
-bir ATP daha düşer. Sıfır ATP ilerlemeyi engellemez. Solunum geçidi 8 ATP verir.
+Yanlış cevap bir enerji götürür ve varsa bir kalkan tüketir. Kalkan ve süre birlikte tükenmişse
+bir enerji daha düşer. Sıfır enerji ilerlemeyi engellemez. Solunum geçidi 8 enerji verir.
+
+## Müfredat
+
+Sorular 7. sınıf Fen Bilimleri 3. ünitesine ([Vücudumuzdaki Sistemler](https://tymm.meb.gov.tr/fen-bilimleri-dersi/unite/430), FB.7.3.1 - FB.7.3.9) göre yazıldı.
+Program böbreğin ayrıntılı yapısına (nefron) ve enzimlerin yapısına girilmemesini ister. Yeni soru yazarken bu sınırları koru.
+
+## Oksi'nin Nefes Koşusu
+
+Akciğer geçidinden önce oynanır (`run.gd`). Menüdeki "Koşuyu dene" düğmesi doğrudan açar.
+Fareyle oynanır: Oksi farenin bulunduğu şeride geçer, sağ tık zıplatır, sol tuş basılıyken turbo çalışır.
+Klavyede yukarı ve aşağı oklar şerit değiştirir, boşluk zıplatır, Shift turbo yapar, Esc duraklatır. Dokunmatikte kaydırıp dokunmak yeterlidir.
+Protein kalkanı bir çarpmayı karşılar, yağ rezervi turboya döner, karbonhidrat seçimi koşudaki glikoz sayısını belirler.
+Organlar, sorular ve engeller `STOPS` dizisindedir. Yanlış kapı ipucu verir ve aynı soru yeniden gelir.
+
+## Tarayıcı sürümü
+
+```sh
+GODOT=/yol/godot tools/web/build.sh cikti_klasoru
+```
 
 ## Sahne akışı ve entegrasyon
 

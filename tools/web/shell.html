@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>İnsan Vücudu Macerası</title>
+<meta name="claude:search" content="Tarayıcıda oynanan Türkçe eğitim oyunu. Oyuncu besinlerden takım kurar, sevimli üç boyutlu karakterlerle vücudun sistemlerini gezer ve soruları yanıtlar. Fen bilimleri, sindirim, dolaşım, solunum, boşaltım.">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0b2f4a;color:#fff;font:600 17px/1.4 "Trebuchet MS",system-ui,sans-serif;touch-action:none}
+canvas{display:block;outline:0}
+#load{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;text-align:center;background:#0b2f4a}
+#load h1{margin:0;font-size:clamp(26px,6vw,42px);line-height:1.1}
+progress{width:min(420px,80vw);height:18px;accent-color:#50ebca}
+#full{position:fixed;left:8px;top:8px;width:44px;height:44px;padding:10px;border:0;border-radius:14px;background:#50ebca;color:#052838;font:inherit;cursor:pointer}
+#full:focus-visible{outline:3px solid #fff}
+</style>
+$GODOT_HEAD_INCLUDE
+</head>
+<body>
+<canvas id="canvas" tabindex="0">Tarayıcın bu oyunu desteklemiyor.</canvas>
+<div id="load"><h1>İnsan Vücudu Macerası</h1><progress id="bar" max="100" value="0"></progress><div id="msg" role="status">Oyun yükleniyor…</div></div>
+<button id="full" hidden aria-label="Tam ekran" title="Tam ekran"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/></svg></button>
+<script>
+// Motor dosyası tools/web/build.sh içinde parçalara bölünür; burada sırayla birleştirilir.
+{
+	const parts = /*PARTS*/[];
+	const real = window.fetch.bind(window);
+	window.fetch = async (url, opt) => {
+		if (!parts.length || !String(url.url || url).endsWith('.wasm')) return real(url, opt);
+		const all = await Promise.all(parts.map((p) => real(p)));
+		if (all.some((r) => !r.ok)) throw new Error('Oyun motoru indirilemedi');
+		const body = new ReadableStream({ async start(c) {
+			for (const r of all) for (const d = r.body.getReader();;) {
+				const { done, value } = await d.read();
+				if (done) break;
+				c.enqueue(value);
+			}
+			c.close();
+		} });
+		return new Response(body, { headers: { 'Content-Type': 'application/wasm' } });
+	};
+}
+</script>
+<script src="$GODOT_URL"></script>
+<script>
+{
+	const $ = (id) => document.getElementById(id);
+	$('canvas').addEventListener('contextmenu', (e) => e.preventDefault()); // Sağ tık zıplama için
+	const engine = new Engine($GODOT_CONFIG);
+	engine.startGame({ onProgress: (now, total) => { if (total > 0) $('bar').value = 100 * now / total; } }).then(() => {
+		$('load').remove();
+		$('full').hidden = !document.fullscreenEnabled;
+		$('canvas').focus();
+	}, (e) => { $('msg').textContent = 'Oyun açılamadı: ' + (e.message || e); });
+	$('full').onclick = () => { document.documentElement.requestFullscreen().catch(() => {}); $('canvas').focus(); };
+	document.addEventListener('fullscreenchange', () => { $('full').hidden = !!document.fullscreenElement; });
+}
+</script>
+</body>
+</html>
