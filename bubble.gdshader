@@ -1,14 +1,11 @@
 shader_type spatial;
 // Altın baloncuk
 render_mode unshaded, skip_vertex_transform, blend_mix, depth_draw_never;
-uniform vec2 bend = vec2(0.0);
 varying vec3 wp;
 varying vec3 wn;
 void vertex() {
 	vec4 w = MODEL_MATRIX * vec4(VERTEX, 1.0);
 	w.y += 0.35 * sin(TIME * 1.3 + w.x * 2.0);
-	float d = max(0.0, -w.z);
-	w.xy += bend * d * d;
 	wp = w.xyz;
 	wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
 	VERTEX = (VIEW_MATRIX * w).xyz;

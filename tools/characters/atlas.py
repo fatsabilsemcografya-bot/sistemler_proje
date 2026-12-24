@@ -38,11 +38,10 @@ for i, name in enumerate(RUN):
     sheet.paste(load(name, 304), (i % 4 * 320 + 8, i // 4 * 320 + 8))
 sheet.save(ROOT / "run.png", optimize=True)
 
-# 8 karelik koşular: ön (k) ve arka (b) görünüş. Satır sırası game.gd içindeki hero_frame ile aynıdır.
-for view, path in (("k", "front.webp"), ("b", "back.webp")):
-    sheet = Image.new("RGBA", (224 * 8, 224 * 17))
-    for row, name in enumerate(FOODS + ["alyuvar", "oksi"]):
-        for i in range(8):
-            im = load(f"{view}{i}-{name}", 224)
-            sheet.paste(im.transpose(Image.FLIP_LEFT_RIGHT) if name == "balik" else im, (i * 224, row * 224))
-    sheet.save(ROOT / path, quality=88)
+# 8 karelik koşular. Satır sırası game.gd içindeki hero_frame ile aynıdır. Balık sola bakar, aynalanır.
+sheet = Image.new("RGBA", (224 * 8, 224 * 17))
+for row, name in enumerate(FOODS + ["alyuvar", "oksi"]):
+    for i in range(8):
+        im = load(f"k{i}-{name}", 224)
+        sheet.paste(im.transpose(Image.FLIP_LEFT_RIGHT) if name == "balik" else im, (i * 224, row * 224))
+sheet.save(ROOT / "runners.webp", quality=88)

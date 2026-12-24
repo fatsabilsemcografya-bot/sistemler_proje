@@ -1,10 +1,11 @@
 extends SubViewport
-# Koşunun 3 boyutlu dünyası: oyuncuya doğru akan tünel parçaları, akarsu, süsler ve kamera.
+# Koşunun 3 boyutlu dünyası: soldan sağa koşu yolu, akarsu, arkadaki kıvrımlı duvar, süsler ve yandan bakan kamera.
+# Koşu yönü -z, derinlik -x yönündedir.
 # Her organın görünüşü LOOK sözlüğündedir. Birimler: 1 birim yaklaşık yarım karakter.
 
 const PART = 40.0   # Bir tünel parçasının boyu
-const PARTS = 4
-const LANE = 2.3    # Şeritler arası mesafe
+const PARTS = 3
+const LANE = 3.1    # Şeritler arası mesafe
 # wall/deep: duvar renkleri, river: sıvı, path: koşu yolu, glow: tünelin ucundaki ışık, deco: süsler
 const LOOK = {
  "agiz":{"wall":"f0506e","deep":"7d1034","river":"18c4c8","path":"ff9aa2","glow":"ffdca8","deco":["dis"]},
@@ -22,7 +23,6 @@ const LOOK = {
 }
 
 var look = "agiz"
-var bend = Vector2.ZERO
 var glow = Color("ffdca8")
 var parts = []
 var shades = [] # Bütün malzemeler; bükülme ve ışık rengi her karede güncellenir
@@ -31,7 +31,6 @@ var mesh = {}
 var noise: ImageTexture
 var grain: ImageTexture
 var camera: Camera3D
-var sun: Sprite3D
 var sky: Environment
 var rng = RandomNumberGenerator.new()
 
@@ -56,26 +55,21 @@ func setup(first):
 	noise = ImageTexture.create_from_image(im)
 	models()
 	camera = Camera3D.new()
-	camera.fov = 58
-	camera.far = 190
+	camera.fov = 44
+	camera.far = 120
+	camera.position = Vector3(14.5,9.2,-5.4)
 	sky = Environment.new()
 	sky.background_mode = Environment.BG_COLOR
 	camera.environment = sky
 	add_child(camera)
-	sun = Sprite3D.new() # Tünelin ucundaki parıltı
-	sun.texture = spot(Color(1,1,1,0.95))
-	sun.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	sun.pixel_size = 0.34
-	sun.render_priority = -2
-	add_child(sun)
 	for i in PARTS:
 		var p = Node3D.new()
-		p.position.z = -PART*i+PART*0.5
+		p.position.z = -PART*i+PART*1.4
 		add_child(p)
 		parts.append(p)
 		dress(p)
+	camera.look_at(Vector3(-2.2,1.9,-6.7))
 	roll(0)
-	aim(0)
 
 func spot(c):
 	var g = Gradient.new()
@@ -90,40 +84,26 @@ func spot(c):
 	t.height = 128
 	return t
 
-# Mantıktaki uzaklığı sahnedeki yere çevirir; tünelle birlikte bükülür
-func at(x,y,far):
-	var d = maxf(0,far)
-	return Vector3(x+bend.x*d*d,y+bend.y*d*d,-far)
-
 func enter(id):
 	look = id
-	for p in parts: # Uzaktaki parçalar ışığın içindeyken yeni organa dönüşür
-		if p.position.z < -PART*1.2:
-			dress(p)
+	for p in parts:
+		dress(p)
 
-func roll(dx,travelled=0.0):
+func roll(dx):
 	for p in parts:
 		p.position.z += dx
-		if p.position.z > PART+9: # Arka ucu kameranın gerisinde kalınca başa geçer
+		if p.position.z > PART*1.65: # Soldan çıkan parça sağdan yeniden girer
 			p.position.z -= PART*PARTS
 			dress(p)
-	bend = Vector2(sin(travelled/46.0)*0.0021,-0.0007+sin(travelled/61.0)*0.0006)
-	glow = glow.lerp(Color(LOOK[look].glow),0.02)
+	glow = glow.lerp(Color(LOOK[look].glow),0.05)
 	sky.background_color = glow
-	sun.position = at(0,3.2,118)
-	sun.modulate = glow.lightened(0.6)
 	for m in shades:
-		m.set_shader_parameter("bend",bend)
 		m.set_shader_parameter("glow",glow)
 
 # Yavaş cihazlarda çözünürlüğü düşürür
 func lighter():
 	size = Vector2i(960,540) if size.x > 960 else Vector2i(640,360)
 	msaa_3d = Viewport.MSAA_DISABLED
-
-func aim(x):
-	camera.position = Vector3(x*0.55,4.5,7.4)
-	camera.look_at(Vector3(x*0.4+bend.x*300,1.9,-9))
 
 # --- Malzemeler ---
 func flesh(base,deep,tiles,bump=1.0,gloss=0.35,rim=Color("ff9a5a"),fuzz=0.7):
@@ -206,19 +186,21 @@ func pipe(t,line,r,nu=8,nv=20,tint=Color.WHITE): # line(v) eğrisi boyunca yuvar
 
 func wall_r(a,z): # Kıvrımlı tünel duvarı; z yönünde PART boyunca tekrarlar
 	var k = TAU/PART
-	return 8.4+0.42*sin(a*7+2.2*sin(z*k*2))+0.3*sin(a*4-z*k*3)+0.28*sin(z*k*7+a*2)
+	return 13.0+0.7*sin(a*7+2.2*sin(z*k*2))+0.6*sin(a*4-z*k*3)+0.5*sin(z*k*7+a*2)
+
+func wall_at(a,z,inset=0.0):
+	var r = wall_r(a,z)-inset
+	return Vector3(-1.0+cos(a)*r,2.4+sin(a)*r*0.8,z)
 
 func models():
 	mesh.wall = build(func(t): skin(t,72,44,func(u,v):
-		var a = u*TAU-PI/2
-		var z = -v*PART
-		var r = wall_r(a,z)
-		return Vector3(cos(a)*r,3.0+sin(a)*r*0.92,z)))
+		var a = lerpf(1.1,PI+0.35,u) # Yalnızca arka duvar ve tavan; önü açık
+		return wall_at(a,-v*PART)))
 	mesh.path = build(func(t): skin(t,24,40,func(u,v):
 		var x = (u*2-1)
 		var z = -v*PART
-		return Vector3(x*(4.05+0.14*sin(v*TAU*5)),0.02-1.1*pow(absf(x),14)+0.03*sin(v*TAU*8+x*3),z)))
-	mesh.river = build(func(t): skin(t,2,30,func(u,v): return Vector3((u*2-1)*8.6,-0.42,-v*PART)))
+		return Vector3(x*(5.0+0.14*sin(v*TAU*5)),0.02-1.1*pow(absf(x),14)+0.03*sin(v*TAU*8+x*3),z)))
+	mesh.river = build(func(t): skin(t,2,30,func(u,v): return Vector3((u*2-1)*14.0,-0.42,-v*PART)))
 	mesh.top = build(func(t): ball(t,Vector3.ZERO,1.0))
 	mesh.villus = build(func(t): skin(t,14,14,func(u,v):
 		var q = minf(v*2,1)*PI/2
@@ -232,20 +214,25 @@ func models():
 			var r = sqrt(1-y*y)
 			ball(t,Vector3(r*cos(a),y,r*sin(a))*0.62,0.36,10,7))
 	mesh.mercan = build(func(t):
-		for k in 3:
-			var s = k-1.0
-			pipe(t,func(v): return Vector3(s*0.75+0.42*sin(v*7+k*2)*v,v*(2.3-0.45*absf(s)),0.3*cos(v*6+k)*v),0.21,9,22)
-			ball(t,Vector3(s*0.75+0.42*sin(7+k*2),2.3-0.45*absf(s),0.3*cos(6+k)),0.3,10,8))
+		for k in 5: # Kıvrılarak yükselen kısa kollar
+			var d = Vector3(cos(k*2.4),0,sin(k*2.4))
+			var tall = [1.9,1.1,1.5,0.8,1.3][k]
+			var arm = func(v): return d*(0.25+0.75*v+0.22*sin(v*8))+Vector3(0.2*sin(v*7+k),v*tall+0.25*sin(v*PI),0.2*cos(v*7+k))
+			pipe(t,arm,0.24,9,20)
+			ball(t,arm.call(1.0),0.33,10,8))
 	mesh.dis = build(func(t): skin(t,20,12,func(u,v):
 		var b = Vector3(sin(v*PI)*cos(u*TAU),cos(v*PI),-sin(v*PI)*sin(u*TAU))
 		return Vector3(signf(b.x)*pow(absf(b.x),0.6)*0.62,signf(b.y)*pow(absf(b.y),0.7)*1.1,signf(b.z)*pow(absf(b.z),0.6)*0.82)))
-	mesh.halka = build(func(t): skin(t,80,12,func(u,v): # Duvarı saran halka
-		var a = u*TAU-PI/2
-		var r = 7.75+cos(v*TAU)*0.5
-		return Vector3(cos(a)*r,3.0+sin(a)*r*0.92,sin(v*TAU)*0.75)))
+	mesh.halka = build(func(t): skin(t,60,12,func(u,v): # Arka duvarı saran yay
+		var a = lerpf(1.75,PI+0.35,u) # Kameranın önünü kapatmaz
+		var r = 12.0+cos(v*TAU)*0.8
+		return Vector3(-1.0+cos(a)*r,2.4+sin(a)*r*0.8,sin(v*TAU)*0.95)))
+	mesh.agiz = build(func(t): skin(t,48,12,func(u,v): # Yan tünellerin ağzı; x eksenine bakar
+		var r = 1.0+cos(v*TAU)*0.13
+		return Vector3(sin(v*TAU)*0.2,sin(u*TAU)*r,cos(u*TAU)*r)))
 	mesh.kivrim = build(func(t): pipe(t,func(v):
-		var a = lerpf(-0.45,PI+0.45,v)
-		return Vector3(cos(a)*7.7,3.0+sin(a)*7.0,1.7*sin(v*9)),0.95,14,46))
+		var a = lerpf(1.75,PI+0.35,v)
+		return Vector3(-1.0+cos(a)*11.9,2.4+sin(a)*9.5,1.7*sin(v*9)),1.25,14,46))
 	mesh.kil = build(func(t):
 		for k in 5:
 			var s = k-2.0
@@ -288,10 +275,9 @@ func pose(pos,s,turn=0.0,tilt=0.0):
 
 # Duvarda a açısındaki nokta; parça içe doğru yatar
 func on_wall(a,z,s,inset=0.3):
-	var r = wall_r(a,z)-inset
-	var up = Vector3(-cos(a),-sin(a)*0.92,0).normalized()
+	var up = Vector3(-cos(a),-sin(a)*0.8,0).normalized()
 	var side = Vector3(0,0,-1).cross(up).normalized()
-	return Transform3D(Basis(side,up,side.cross(up)).rotated(up,rng.randf()*TAU)*Basis.from_scale(s if s is Vector3 else Vector3.ONE*s),Vector3(cos(a)*r,3.0+sin(a)*r*0.92,z))
+	return Transform3D(Basis(side,up,side.cross(up)).rotated(up,rng.randf()*TAU)*Basis.from_scale(s if s is Vector3 else Vector3.ONE*s),wall_at(a,z,inset))
 
 func dress(p):
 	for c in p.get_children():
@@ -304,11 +290,18 @@ func dress(p):
 	var s = []
 	for i in 40: # Yolun boncuklu kenarı
 		for side in [-1,1]:
-			s.append(pose(Vector3(side*(4.15+0.14*sin(i*TAU/8)),-0.16,-i-0.5),Vector3(0.42,0.42,0.6)*rng.randf_range(0.9,1.12)))
-	for i in 26: # Kıyı kabartıları
-		for side in [-1,1]:
-			var q = rng.randf_range(0.8,1.45)
-			s.append(pose(Vector3(side*rng.randf_range(7.0,8.1),-0.35+rng.randf()*0.4,-PART*(i+rng.randf())/26),Vector3(q,q*0.8,q*1.1)))
+			s.append(pose(Vector3(side*(5.1+0.14*sin(i*TAU/8)),-0.16,-i-0.5),Vector3(0.42,0.42,0.6)*rng.randf_range(0.9,1.12)))
+	for i in 34: # Arka kıyının kabartıları
+		var q = rng.randf_range(0.9,1.7)
+		s.append(pose(Vector3(rng.randf_range(-12.6,-10.2),-0.3+rng.randf()*0.7,-PART*(i+rng.randf())/34),Vector3(q,q*0.8,q*1.15)))
+	for i in 4: # Akarsudaki adacıklar
+		var c = Vector3(rng.randf_range(-8.4,-7.4),-0.35,-PART*(i+rng.randf()*0.6)/4)
+		for j in 7:
+			var q = rng.randf_range(0.45,0.9)
+			s.append(pose(c+Vector3(rng.randf_range(-0.7,0.7),0,rng.randf_range(-1.8,1.8)),Vector3(q,q*0.75,q*1.2)))
+	for i in 24: # Ön kıyı
+		var q = rng.randf_range(0.7,1.1)
+		s.append(pose(Vector3(rng.randf_range(7.4,8.2),-0.5,-PART*(i+rng.randf()*0.6)/24),Vector3(q,q*0.8,q*1.2)))
 	many(p,mesh.top,m.lump,s)
 	s = []
 	for i in 14: # Şerit çizgileri
@@ -316,17 +309,32 @@ func dress(p):
 			s.append(pose(Vector3(x*LANE,0.03,-PART*(i+0.5)/14),Vector3(0.11,0.03,0.8)))
 	many(p,mesh.top,paint("cizgi"),s)
 	var vessel = look in ["atar","toplar","kalp","kilcal"]
-	for g in [["mor",mesh.uzum,1 if vessel else 3],["turkuaz",mesh.mercan,1 if vessel else 3]]:
+	for g in [["mor",mesh.uzum,3 if vessel else 6],["turkuaz",mesh.mercan,2 if vessel else 4]]:
 		s = []
 		for i in g[2]:
-			var side = -1 if rng.randf() < 0.5 else 1
-			s.append(pose(Vector3(side*rng.randf_range(6.3,7.0),0.3,-PART*(i+rng.randf())/g[2]),rng.randf_range(0.75,1.1),rng.randf()*TAU,side*0.15))
+			var q = rng.randf_range(0.9,1.4)
+			s.append(pose(Vector3(rng.randf_range(-10.4,-7.2),0.2,-PART*(i+rng.randf()*0.8)/g[2]),q,rng.randf()*TAU))
+		s.append(pose(Vector3(7.3,-0.2,-PART*rng.randf()),0.8,rng.randf()*TAU))
 		many(p,g[1],paint(g[0]),s)
+	# Işıklı yan tünel: iç içe küçülen halkalar derinlik verir
+	var mouth = Vector3(-10.6,4.3,-PART*0.5)
+	var light = Sprite3D.new()
+	light.axis = Vector3.AXIS_X
+	light.texture = spot(Color(LOOK[look].glow).lightened(0.35))
+	light.pixel_size = 9.0/128
+	light.position = mouth+Vector3(0.05,0,0)
+	light.render_priority = -2
+	p.add_child(light)
+	s = []
+	for i in 6:
+		var q = 3.7*pow(0.76,i)
+		s.append(Transform3D(Basis.from_scale(Vector3(2.0,q,q*1.15)),mouth+Vector3(0.9-i*0.16,-i*0.12,-i*0.3)))
+	many(p,mesh.agiz,paint("kemik") if look == "soluk" else m.lump,s)
 	for d in l.deco:
 		decorate(p,d,m)
 	s = []
 	for i in 9:
-		s.append(pose(Vector3(rng.randf_range(-6,6),rng.randf_range(3.6,8),-rng.randf()*PART),rng.randf_range(0.14,0.5)))
+		s.append(pose(Vector3(rng.randf_range(-9,2),rng.randf_range(3.2,8),-rng.randf()*PART),rng.randf_range(0.14,0.5)))
 	var b = ShaderMaterial.new()
 	if not kit.has("balon"):
 		b.shader = preload("res://bubble.gdshader")
@@ -338,11 +346,10 @@ func decorate(p,d,m):
 	var s = []
 	match d:
 		"dis": # İki yanda alt ve üst diş sıraları
-			for i in 22:
-				for side in [-1,1]:
-					var z = -PART*(i+0.5)/22
-					s.append(pose(Vector3(side*6.9,1.0,z),Vector3(1.05,1.0,1.02)*rng.randf_range(0.94,1.05),0,side*0.12))
-					s.append(pose(Vector3(side*6.5,7.0,z),Vector3(1,0.95,1.02),0,-side*0.5))
+			for i in 20:
+				var z = -PART*(i+0.5)/20
+				s.append(pose(Vector3(-9.6,1.4,z),Vector3(1.5,1.5,1.45)*rng.randf_range(0.95,1.05)))
+				s.append(pose(Vector3(-9.4,7.4,z+0.6),Vector3(1.5,1.4,1.45)))
 			many(p,mesh.dis,paint("dis"),s)
 		"halka":
 			for i in 10:
@@ -351,48 +358,47 @@ func decorate(p,d,m):
 		"kivrim", "kas":
 			var n = 7 if d == "kivrim" else 13
 			for i in n:
-				s.append(Transform3D(Basis.from_scale(Vector3(1 if i%2 else -1,1,1)*Vector3(1,1,1.0 if d == "kivrim" else 0.75)),Vector3(0,0,-PART*(i+0.5)/n)))
+				s.append(Transform3D(Basis.from_scale(Vector3(1,1,(1.0 if d == "kivrim" else 0.75)*(1 if i%2 else -1))),Vector3(0,0,-PART*(i+0.5)/n)))
 			many(p,mesh.kivrim,m.lump,s)
 		"bogum":
 			for i in 8:
-				for a in [0.1,0.75,1.57,2.4,3.04]:
-					s.append(on_wall(a,-PART*(i+0.5)/8,Vector3(3.0,1.5,2.7),-0.2))
+				for a in [1.5,2.05,2.6,3.1]:
+					s.append(on_wall(a,-PART*(i+0.5)/8,Vector3(3.1,2.0,2.8),-0.2))
 			many(p,mesh.top,m.lump,s)
 		"villus": # Resimdeki gibi tavandan sarkan ve kıyıda yükselen kıvrımlar
-			for i in 150:
-				var a = rng.randf_range(-0.12,PI+0.12)
+			for i in 130:
+				var a = rng.randf_range(1.3,PI+0.2)
 				var q = rng.randf_range(0.7,1.35)
-				s.append(on_wall(a,-rng.randf()*PART,Vector3(q*1.25,q*rng.randf_range(0.8,1.15),q*1.25)))
+				s.append(on_wall(a,-rng.randf()*PART,Vector3(q*1.6,q*rng.randf_range(1.0,1.5),q*1.6)))
 			many(p,mesh.villus,paint("villus"),s)
 		"kil":
 			for i in 40:
-				s.append(on_wall(rng.randf_range(0.15,PI-0.15),-rng.randf()*PART,rng.randf_range(0.8,1.25)))
+				s.append(on_wall(rng.randf_range(1.4,PI-0.1),-rng.randf()*PART,rng.randf_range(1.1,1.7)))
 			many(p,mesh.kil,paint("kil"),s)
 		"tuy":
-			for i in 46:
-				for side in [-1,1]:
-					s.append(pose(Vector3(side*rng.randf_range(6.4,7.1),0.1,-PART*(i+rng.randf()*0.5)/46),Vector3(0.24,0.62,0.24),0,-side*0.25))
+			for i in 80:
+				s.append(pose(Vector3(rng.randf_range(-10.6,-9.2),0.3,-PART*(i+rng.randf()*0.5)/80),Vector3(0.32,rng.randf_range(0.6,0.9),0.32),0,0.12))
 			many(p,mesh.villus,paint("tuy"),s)
 		"alveol":
 			for i in 34:
-				s.append(on_wall(rng.randf_range(0.0,PI),-PART*(i+rng.randf())/34,rng.randf_range(1.3,2.1),0.2))
+				s.append(on_wall(rng.randf_range(1.4,PI),-PART*(i+rng.randf())/34,rng.randf_range(1.7,2.7),0.2))
 			many(p,mesh.uzum,paint("alveol"),s)
 		"kan": # Duvar boyunca süzülen kan hücreleri
 			for i in 20:
-				var a = rng.randf_range(0.35,PI-0.35)
-				s.append(Transform3D(Basis.from_euler(Vector3(rng.randf()*TAU,rng.randf()*TAU,0))*Basis.from_scale(Vector3.ONE*rng.randf_range(0.4,0.75)),Vector3(cos(a)*5.9,3.2+sin(a)*4.6,-rng.randf()*PART)))
+				var a = rng.randf_range(1.4,PI-0.15)
+				s.append(Transform3D(Basis.from_euler(Vector3(rng.randf()*TAU,rng.randf()*TAU,0))*Basis.from_scale(Vector3.ONE*rng.randf_range(0.5,0.95)),Vector3(cos(a)*8.5,2.6+sin(a)*5.5,-rng.randf()*PART)))
 			many(p,mesh.kan,paint("kan"),s)
 		"hucre":
 			var n = []
 			for i in 11:
 				for j in 7:
-					var a = 0.08+(PI-0.16)*(j+(0.5 if i%2 else 0.0))/6.5
-					var t = on_wall(a,-PART*(i+0.5)/11,Vector3(1.75,1.3,1.75),0.1)
+					var a = 1.35+1.8*(j+(0.5 if i%2 else 0.0))/6.5
+					var t = on_wall(a,-PART*(i+0.5)/11,Vector3(1.8,1.4,1.8),0.1)
 					s.append(t)
 					n.append(Transform3D(Basis.from_scale(Vector3.ONE*0.5),t.origin+t.basis.y.normalized()*1.05))
 			many(p,mesh.hucre,paint("hucre"),s)
 			many(p,mesh.top,paint("mor"),n)
 		"damla":
 			for i in 14:
-				s.append(pose(Vector3((-1 if i%2 else 1)*rng.randf_range(4.9,6.3),-0.3,-rng.randf()*PART),rng.randf_range(0.2,0.55)))
+				s.append(pose(Vector3(rng.randf_range(-9.0,-5.8),-0.3,-rng.randf()*PART),rng.randf_range(0.2,0.55)))
 			many(p,mesh.top,paint("damla"),s)

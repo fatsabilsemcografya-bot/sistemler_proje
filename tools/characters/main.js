@@ -34,13 +34,7 @@ function face(G,b,{x=0,y=0,s=1,mood='smile',gap=.3,cheek='#ff7f8c'}={}){
 let pose=null;
 function limbs(G,c,{w=.8,y=-.1,b=-.85,lx=.3,x=0,shoe='#ffffff'}={}){const m=smooth(c),sh=smooth(shoe),L=new T.Group();L.position.x=x;G.add(L);
  if(pose){ // koşu karesi: pose.ph 0-1 adım evresi, pose.dir koşu yönü
-  if(pose.back){ // arkadan görünüş: kol ve bacaklar ileri geri (z) sallanır
-   const Q=(p,a,l)=>[p[0],p[1]-Math.cos(a)*l,p[2]+Math.sin(a)*l];pose.foot=b-.66;
-   for(const k of[0,1]){const s=(pose.ph+k/2)*Math.PI*2,a=.95*Math.sin(s),e=k?1:-1,hip=[e*lx,b+.22,0],kn=Q(hip,a,.42),q=a-.15-1.25*Math.max(0,Math.cos(s)),ft=Q(kn,q,.34);
-    L.add(tube([hip,kn,ft],.085,m));const f=S(.18,sh,[ft[0],ft[1]+.07*Math.sin(q),ft[2]+.07*Math.cos(q)],[1,.75,1.45]);f.rotation.x=-q;L.add(f);
-    const A=-.95*Math.sin(s),sd=[e*w*.92,y,0],el=Q([e*(w+.16),y,0],A,.27),hd=Q(el,A+1.3,.27);L.add(tube([[e*w*.5,y+.05,0],sd,el,hd],.075,m),S(.14,sh,hd))}
-   return}
-  const D=pose.dir,P=(p,a,l)=>[p[0]+D*Math.sin(a)*l,p[1]-Math.cos(a)*l,p[2]];pose.foot=b-.66;
+const D=pose.dir,P=(p,a,l)=>[p[0]+D*Math.sin(a)*l,p[1]-Math.cos(a)*l,p[2]];pose.foot=b-.66;
   for(const k of[0,1]){const s=(pose.ph+k/2)*Math.PI*2,z=k?-.2:.22,a=.85*Math.sin(s),hip=[D*(k?1:-1)*lx*.35,b+.22,z],kn=P(hip,a,.42),q=a-.15-1.1*Math.max(0,Math.cos(s)),ft=P(kn,q,.34);
    L.add(tube([hip,kn,ft],.08,m));const f=S(.17,sh,[ft[0]+D*.07*Math.cos(q),ft[1]+.07*Math.sin(q),z],[1.45,.75,1]);f.rotation.z=D*q;L.add(f);
    const e=k?1:-1,A=-.8*Math.sin(s),sd=[e*w*.9,y,.12],el=P(sd,A+D*e*.45,.27),hd=P(el,A+1.2,.26);L.add(tube([[e*w*.5,y+.05,0],sd,el,hd],.07,m),S(.135,sh,hd))}
@@ -101,7 +95,7 @@ window.draw=n=>{const s=new T.Scene();s.environment=env;s.environmentIntensity=.
  const h=H||Math.max(d.x,d.y)/2*1.06,cam=new T.OrthographicCamera(-h,h,h,-h,.1,30);cam.position.set(0,0,10);R.shadowMap.enabled=true;R.setClearColor(0,0);R.render(s,cam);return R.domElement.toDataURL()};
 // 1600x900 yatay döşenen koşu arka planı; kamera 35 derece yukarıdan bakar
 // Besinin koşu karesi; ayaklar her karakterde aynı hizada durur
-window.runner=(n,i,back)=>{const dir=n=='balik'?-1:1;pose={ph:i/8,dir,back,foot:0};R.setSize(256,256);const s=new T.Scene();s.environment=env;s.environmentIntensity=.55;seed=7;const G=new T.Group();C[n](G);G.rotation.y=back?Math.PI-(n=='balik'?.9:.2):.28*dir;if(back){G.rotation.order='XYZ';G.rotation.x=.16}G.position.y=-1.42-pose.foot;pose=null;s.add(G);
+window.runner=(n,i)=>{const dir=n=='balik'?-1:1;pose={ph:i/8,dir,foot:0};R.setSize(256,256);const s=new T.Scene();s.environment=env;s.environmentIntensity=.55;seed=7;const G=new T.Group();C[n](G);G.rotation.y=.28*dir;G.position.y=-1.42-pose.foot;pose=null;s.add(G);
  for(const[c,p,x]of[['#fff4e2',[-2.5,4,5],2.6],['#ffb45a',[-4,1,-3],3.2],['#58e0ff',[4,1,-3],2.2]]){const l=new T.DirectionalLight(c,x);l.position.set(...p);if(x==2.6){l.castShadow=true;l.shadow.mapSize.set(1024,1024);l.shadow.radius=6;l.shadow.normalBias=.03}s.add(l)}
  const fish=n=='balik',h=fish?1.74:1.65,cam=new T.OrthographicCamera(-h,h,h,-h,.1,30);cam.position.set(fish?.04:0,fish?.077:0,10);R.shadowMap.enabled=true;R.setClearColor(0,0);R.render(s,cam);const u=R.domElement.toDataURL();R.setSize(384,384);return u};
 window.ready=1;

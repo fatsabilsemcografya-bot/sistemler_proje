@@ -260,10 +260,10 @@ func pick_runner(box):
 		b.tooltip_text = FOOD[i]
 		b.add_theme_constant_override("icon_max_width",50)
 
-# Koşu karesi: 0-14 besinler, 15 Alyuvar, 16 Oksi. Arkadan görünüş back.webp dosyasındadır
-func hero_frame(who,i,front):
+# Koşu karesi: 0-14 besinler, 15 Alyuvar, 16 Oksi
+func hero_frame(who,i):
 	var a = AtlasTexture.new()
-	a.atlas = preload("res://front.webp") if front else preload("res://back.webp")
+	a.atlas = preload("res://runners.webp")
 	a.region = Rect2(i*224,who*224,224,224)
 	return a
 

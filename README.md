@@ -54,14 +54,14 @@ Program böbreğin ayrıntılı yapısına (nefron) ve enzimlerin yapısına gir
 
 ## Koşular
 
-Koşular 3 boyutlu bir tünelde, karakterin arkasından oynanır. Motor `run.gd`, tünelin organlara göre görünüşü `tunnel.gd` içindeki `LOOK` sözlüğünde, bölüm içerikleri `runs.gd` dosyasındadır. Menüdeki sarı düğmeler koşuları doğrudan açar.
+Koşular yandan, 3 boyutlu bir dünyada oynanır. Motor `run.gd`, organların görünüşü `tunnel.gd` içindeki `LOOK` sözlüğünde, bölüm içerikleri `runs.gd` dosyasındadır. Menüdeki sarı düğmeler koşuları doğrudan açar.
 
 - **Sindirim Koşusu**, Ağız geçidinden önce oynanır. Oyuncu takımından bir besin seçer; besin organdan organa küçülür. Yemek borusundaki kasılma dalgaları kısa süre hızlandırır.
 - **Dolaşım Koşusu**, Kalp geçidinden önce oynanır. Alyuvar büyük ve küçük kan dolaşımını tamamlar: kılcal damarda oksijeni bırakıp karbondioksit alır, akciğerlerde yeniden oksijen yüklenir.
 - **Oksi'nin Nefes Koşusu**, Akciğer geçidinden önce oynanır.
 
 Fareyle oynanır: Oksi farenin bulunduğu şeride geçer, sağ tık zıplatır, sol tuş basılıyken turbo çalışır.
-Klavyede sağ ve sol oklar şerit değiştirir, boşluk zıplatır, Shift turbo yapar, Esc duraklatır. Dokunmatikte kaydırıp dokunmak yeterlidir.
+Klavyede yukarı ve aşağı oklar şerit değiştirir, boşluk zıplatır, Shift turbo yapar, Esc duraklatır. Dokunmatikte kaydırıp dokunmak yeterlidir.
 Protein kalkanı bir çarpmayı karşılar, yağ rezervi turboya döner, karbonhidrat seçimi yolda çıkan ve enerji veren dostların sayısını belirler.
 Yeni koşu eklemek için `runs.gd` içindeki `ALL` sözlüğüne bölüm, `game.gd` içindeki `RUN_AT` sözlüğüne geçit ekle. Yanlış kapı ipucu verir ve aynı soru yeniden gelir.
 
