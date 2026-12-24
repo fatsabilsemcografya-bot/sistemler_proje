@@ -50,6 +50,8 @@ var course_start := {}
 var oxygen := 0
 var delivered := 0
 var zapped := 0
+# Foods still following the runner. Null until the first course of a tour starts.
+var squad = null
 var runner
 var dashboard
 var chosen := -1
@@ -232,6 +234,7 @@ func start():
 	oxygen = 0
 	delivered = 0
 	zapped = 0
+	squad = null
 	lives = LIVES
 	science = preload("res://run/science.gd").new()
 	var box = screen("Map")
@@ -273,7 +276,7 @@ func start():
 		b.tooltip_text = FOOD[i]
 		roster_buttons[i] = b
 	pick_runner(deck.front())
-	label(box,"Klavye: WASD ve Boşluk    •    Fare: İlk tıkla koş, sonra tıkla zıpla",19)
+	label(box,"Klavye: WASD ve Boşluk    •    Fare: İlk tıkla koş, sonra tıkla zıpla    •    Takımın arkandan gelir",19)
 	go = button(box,"Ağız parkuruna başla",begin_course)
 	var row_bottom = put(box,HBoxContainer.new())
 	row_bottom.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -299,10 +302,16 @@ func pick_runner(food: int):
 
 func begin_course():
 	clear()
-	course_start = {energy=energy,oxygen=oxygen,delivered=delivered,zapped=zapped,total_collected=total_collected}
+	if squad == null:
+		squad = deck.duplicate()
+		squad.erase(chosen)
+	course_start = {squad=squad.duplicate(),energy=energy,oxygen=oxygen,delivered=delivered,zapped=zapped,total_collected=total_collected}
 	backdrop.hide()
 	runner = put(self,RUN_SCENE.instantiate())
-	runner.start(stage,chosen if stage<FIRST_OTHER_SYSTEM else RED_CELL,oxygen)
+	if stage < FIRST_OTHER_SYSTEM:
+		runner.start(stage,chosen,0,squad)
+	else:
+		runner.start(stage,RED_CELL,oxygen,squad)
 	runner.encounter.connect(meet_guard)
 	runner.reached_gate.connect(quiz)
 	runner.crossed_gate.connect(finish_course)
@@ -310,6 +319,7 @@ func begin_course():
 	runner.pause_requested.connect(toggle_pause)
 	runner.hurt.connect(lose_life)
 	runner.fell.connect(after_fall)
+	runner.friend_lost.connect(func(food): squad.erase(food))
 	runner.zapped.connect(func(): zapped += 1)
 	show_dashboard()
 
@@ -458,8 +468,8 @@ func route():
 		l.modulate = Color("64ffcc") if i == system_id() else (Color.WHITE if i < system_id() else Color("a4b9ca"))
 	if stage < RUN_STAGES:
 		label(box,"Besinin sindirildi. Şimdi bir alyuvarsın!   Akciğerde O₂ topla, vücut hücrelerine ulaştır.",20).modulate = Color("ffda74")
-		label(box,"Pıhtıdan atla   •   Kolesterol plağını dolaş   •   Kapakçık açılınca geç",18)
-		label(box,"5 canın var! Mikroba değme.   Boşluk: antikor at   •   Tıkla veya E: zıpla",18).modulate = Color("ff9aa5")
+		label(box,"Pıhtıdan atla   •   Kolesterol plağını dolaş   •   Kapakçık açılınca geç   •   Boşluk: antikor at   •   Tıkla veya E: zıpla",18)
+		label(box,"Takımın seni mikroplardan korur. Herkes feda olunca tek kalırsın ve 5 canın azalmaya başlar.",18).modulate = Color("ff9aa5")
 		go = button(box,Q[stage][0]+" parkuruna başla",begin_course)
 	else:
 		go = button(box,Q[stage][0]+" geçidine gir",quiz)

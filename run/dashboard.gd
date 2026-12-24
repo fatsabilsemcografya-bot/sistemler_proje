@@ -2,6 +2,7 @@ extends CanvasLayer
 ## Mouse-independent HUD for a 1280 × 720 logical canvas.
 signal pause_clicked
 var hearts
+var guard: Label
 var progress := ProgressBar.new()
 var counter: Label
 var hint: Label
@@ -72,6 +73,8 @@ func setup(stage: int, name_of_stage: String, img: Texture2D, food: String):
 		hearts = preload("res://run/hearts.gd").new()
 		panel(Vector2(1,0),Vector2(-280,112),Vector2(258,56)).add_child(hearts)
 		hearts.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		guard = text(panel(Vector2(1,0),Vector2(-280,178),Vector2(258,48)),"",17)
+		guard.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint = text(panel(Vector2(0.5,1),Vector2(-370,-78),Vector2(740,57)),"",18)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
@@ -86,6 +89,10 @@ func refresh(run, energy: int, lives := 5):
 	var vessel: bool = run.course.stage >= run.course.FIRST_VESSEL
 	if vessel:
 		counter.text = "ATP  %d    •    O₂  %d" % [energy,run.oxygen]
+	if guard != null:
+		var friends: int = run.team.members.size() if run.team != null else 0
+		guard.text = "Seni koruyan takım   %d" % friends if friends>0 else "Takım bitti, tek kaldın!"
+		guard.modulate = Color("8effe3") if friends>0 else Color("ff9aa5")
 	hint.modulate = Color.WHITE
 	if exit_open:
 		hint.text = "Doğru cevap!   •   Yeşil kapıdan koşarak geç."

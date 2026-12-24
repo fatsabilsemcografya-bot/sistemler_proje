@@ -6,6 +6,7 @@ Godot 4.7.2 ile proje yöneticisinden `project.godot` dosyasını içe aktar ve 
 
 **Hızlı başla** ile 15 besinden birini seç veya **Kendi takımımı kur** ile laboratuvarda bir takım oluştur.
 Özel takımla oynarken yalnızca eklediğin besinlerden birini kontrol edebilirsin.
+Takımının geri kalanı bütün parkurlarda zıplayarak arkandan gelir. Engellere takılmaz ve seni yavaşlatmaz.
 Koşucunun 3B modelini gördükten sonra **Ağız parkuruna başla** düğmesine bas.
 
 ![Ağız parkurundaki avokado, ATP küreleri ve engeller](docs/parkur.png)
@@ -57,9 +58,11 @@ Gerçekte antikorları akyuvarlar üretir, alyuvarın atması oyuna özgüdür.
 
 ![Kalp kapakçığı açılıyor](docs/dolasim-kapakcik.png)
 
+Mikrop sana çarpmak üzereyken takımından biri önüne atlar. Mikrop da o da yok olur, can gitmez.
+Kaybettiğin arkadaşlar sonraki parkurlarda geri gelmez. **Takım bitip tek kalınca** her çarpma bir can götürür.
 Dolaşım turuna **5 canla** başlarsın. Can kaybedince son geçtiğin engelin arkasından devam eder, iki saniye korunursun.
 Engellerin sırası, mikropların hareketi ve karşıdan gelenlerin çıkış yeri her denemede değişir.
-Canların bitince aynı parkuru 5 canla yeniden deneyebilirsin. Sindirim parkurlarında can kaybı yoktur.
+Canların bitince aynı parkuru 5 canla ve parkura başladığın takımla yeniden deneyebilirsin. Sindirim parkurlarında can kaybı yoktur.
 
 Akciğer kılcallarında mavi **O₂ moleküllerini** topla. Alyuvar koyu kırmızıdan parlak kırmızıya döner.
 Vücut kılcallarında O₂ taşırken mor çekirdekli **hücrelere** dokun. Her teslimat bir O₂ harcar ve iki ATP kazandırır.
@@ -135,7 +138,7 @@ bir ATP daha düşer. Sıfır ATP ilerlemeyi engellemez. Solunum geçidi 8 ATP v
 
 - Main (Node2D) → üç Parallax2D → Sprite2D. gut.png tam arka plan, iki ayrı hızda kayan yiyecekler orta ve ön katmanlardır.
 - Menu → isteğe bağlı Lab → Map (koşucu seçimi ve 3B önizleme) → altı kez Run + HUD + Quiz → sistem haritası → dört dolaşım parkuru → sistem haritası ve sorular → Report.
-- `run/Run.tscn` içinde CharacterBody3D, kapsül çarpışması, 3B koşucu ve takip kamerası bulunur. `runner.gd` hareket ve geçit durumlarını, `mascot.gd` besin modelleri ile kol ve bacak hareketlerini yönetir.
+- `run/Run.tscn` içinde CharacterBody3D, kapsül çarpışması, 3B koşucu ve takip kamerası bulunur. `runner.gd` hareket ve geçit durumlarını, `mascot.gd` besin modelleri ile kol ve bacak hareketlerini, `team.gd` arkadan gelen takımı yönetir.
 - `run/course.gd` içinde TRACKS her engelin mesafesini ve açık tarafını belirler. 0 zıplama engeli, −1 solda açıklık, 1 sağda açıklık, MOVING hareketli duvar, VALVE kapakçık demektir. `shuffled` damar engellerini her girişte karıştırır. SWARM aynı anda kaç mikrop yürüyeceğini belirler, hareketleri `run/hazard.gd` içindedir. FIRST_VESSEL ve sonrasındaki parkurlar damar engellerini kullanır. `dashboard.gd` sıradaki engele göre yönlendirme gösterir.
 - `run/science.gd` konu başına sekiz soru içerir. `run/guardian.gd` karakterleri oluşturur. `run/challenge.gd` cevapları işler. Koşu, BLOCKED durumundan ancak doğru cevap ve devam onayıyla çıkar.
 - Menü ve soru ekranları CanvasLayer → CenterContainer → PanelContainer → VBoxContainer yapısıyla başlar. game.gd etkileşimli alt düğümleri kurar.

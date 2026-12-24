@@ -172,15 +172,18 @@ func stops_shot(x: float, d: float) -> bool:
 			return true
 	return false
 
-func deadly(at: Vector3) -> bool:
+func attacker(at: Vector3) -> Node3D:
 	for hazard in hazards:
 		if hazard.touches(at):
-			return true
+			return hazard
 	if stage >= FIRST_VESSEL:
 		for germ in moving_walls:
 			if absf(germ.position.z-at.z)<0.93 and absf(germ.position.x-at.x)<2.2:
-				return true
-	return false
+				return germ
+	return null
+
+func deadly(at: Vector3) -> bool:
+	return attacker(at) != null
 
 func respawn_point(d: float) -> float:
 	# Just past the last obstacle that was fully cleared.

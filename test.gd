@@ -154,6 +154,10 @@ func play_course(index: int):
 		run = game.runner
 		track = run.course.track
 		game.lives = 5
+	if in_vessel:
+		verify(run.team.members.size()==game.squad.size(),"Survivors should follow into the bloodstream")
+	else:
+		verify(run.team.members.size()==14,"Whole team should follow")
 	var jumped := false
 	var lateral := false
 	var previous_wall_x := 0.0
@@ -209,6 +213,10 @@ func play_course(index: int):
 		lateral = lateral or absf(x)>1.75
 	stop()
 	verify(run.next_stop==run.course.stops.size(),"Skipped guard")
+	if run.team != null:
+		for friend in run.team.members:
+			var behind: float = run.distance+friend.position.z
+			verify(run.team.visible and behind>1.0 and behind<3.6 and absf(friend.position.x-run.course.center(-friend.position.z))<4.3,"Friend lost the runner")
 	verify(jumped and lateral,"Need to jump and strafe")
 	verify(game.active and run.state==run.State.QUESTION,"Missed question at "+str(run.player.position))
 	verify(run.collected_count>0,"ATP not collected")
@@ -223,7 +231,7 @@ func play_course(index: int):
 		verify(game.energy==energy_before+2*run.collected_count and game.delivered==run.collected_count,"Cells made no ATP")
 	if in_vessel:
 		verify(game.lives>0,"Course is not survivable")
-		print("  lives left ",game.lives)
+		print("  lives left ",game.lives,"  friends ",game.squad.size())
 	print(expected_route[index],"  distance=",run.distance,"  pickups=",run.collected_count)
 
 func mouse(at: Vector2, button := 0, held := false):
@@ -278,6 +286,16 @@ func crash(run):
 func check_lives(run):
 	var energy: int = game.energy
 	game.energy += 7
+	var friends: int = game.squad.size()
+	if friends>0:
+		await crash(run)
+		verify(run.state==run.State.RUNNING and game.lives==5 and run.team.members.size()==friends-1 and game.squad.size()==friends-1,"A friend must take the hit")
+		verify(not run.course.hazards[0].active,"The microbe should be gone too")
+		# Leave exactly one, so the switch to losing lives is covered.
+		while run.team.members.size()>1:
+			game.squad.erase(run.team.sacrifice(Vector3.ZERO))
+		await crash(run)
+		verify(game.lives==5 and run.team.members.is_empty() and game.squad.is_empty(),"The last friend must also protect")
 	for i in 5:
 		game.lives = 5-i
 		await crash(run)
@@ -289,7 +307,7 @@ func check_lives(run):
 	await check_layout()
 	game.go.pressed.emit()
 	await tick(3)
-	verify(game.runner!=run and game.lives==5 and game.energy==energy and game.runner.distance==0,"Retry is not clean")
+	verify(game.runner!=run and game.lives==5 and game.energy==energy and game.squad.size()==friends and game.runner.distance==0,"Retry is not clean")
 	# Microbes are deadly, clots and plaque are only solid.
 	var c = game.runner.course
 	if not c.moving_walls.is_empty():
