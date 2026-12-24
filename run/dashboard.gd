@@ -91,8 +91,11 @@ func refresh(run, energy: int, lives := 5):
 		hint.text = "Doğru cevap!   •   Yeşil kapıdan koşarak geç."
 		hint.modulate = Color("7bffcb")
 		return
-	hint.text = "Koş    WASD / Sol tuşu basılı tut      •      Zıpla    Boşluk / Sağ tık"
-	if run.course.stage == run.course.LUNG:
+	hint.text = "Fare: Tıkla, zıpla   •   İmleci en alta indir, dur" if run.mouse_run else "Koşmak için ekrana tıkla veya WASD tuşlarını kullan"
+	var controls_first: bool = run.distance<3.0 or (run.player.velocity.length()<0.3 and not run.mouse_run)
+	if controls_first:
+		pass
+	elif run.course.stage == run.course.LUNG:
 		hint.text = "Mavi O₂ moleküllerini topla. Alveolden kana oksijen geçiyor."
 	elif run.course.stage == run.course.TISSUE:
 		hint.text = "Mor çekirdekli hücrelere O₂ ulaştır. Hücre onunla ATP üretir." if run.oxygen>0 else "Taşıdığın O₂ bitti. Kalbe dönmek için geçide koş."
@@ -113,7 +116,7 @@ func refresh(run, energy: int, lives := 5):
 			hint.text = "Mikrop   •   Dokunma! Uzaklaşınca boş taraftan geç" if vessel else "Hareketli duvar   •   Genişleyen boşluktan geç"
 			hint.modulate = Color("c9ff8f") if vessel else Color("ecbdff")
 		elif kind == 0:
-			hint.text = ("Pıhtı" if vessel else "Turuncu engel")+"   •   Koşarken BOŞLUK / SAĞ TIK ile zıpla"
+			hint.text = ("Pıhtı" if vessel else "Turuncu engel")+"   •   Koşarken TIKLA veya BOŞLUK ile zıpla"
 			hint.modulate = Color("ffdb75")
 		else:
 			var direction := "sağdan geç  (D / →)" if kind == 1 else "soldan geç  (A / ←)"

@@ -35,6 +35,7 @@ var grace := 0.0
 var jump_lock := true
 var safe_time := 0.0
 var mouse_run := false
+var pointer_inside := true
 var pointer := Vector2.ZERO
 var sound := AudioStreamPlayer.new()
 var tones := {}
@@ -60,22 +61,33 @@ func start(stage: int, food: int, carried_oxygen := 0):
 func _input(event: InputEvent):
 	if event is InputEventMouse:
 		pointer = event.position
-	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
-		mouse_run = false
+		pointer_inside = true
 
 func _unhandled_input(event: InputEvent):
-	# Unhandled clicks only, so buttons on top of the game keep working.
-	if event is InputEventMouseButton and event.pressed and not paused:
-		if event.button_index == MOUSE_BUTTON_LEFT:
-			mouse_run = true
-		elif event.button_index == MOUSE_BUTTON_RIGHT and state in [State.RUNNING,State.EXIT]:
-			jump_buffer = 0.14
+	# One-button mouse play: the first click starts running, the next ones jump.
+	# Only unhandled clicks count, so buttons on top of the game keep working.
+	if not event is InputEventMouseButton or not event.pressed or paused:
+		return
+	if state not in [State.RUNNING,State.EXIT]:
+		return
+	if event.button_index == MOUSE_BUTTON_LEFT and not mouse_run:
+		mouse_run = true
+	elif event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT] and not pointer_low():
+		jump_buffer = 0.18
 
 func _notification(what: int):
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		mouse_run = false
+	elif what == NOTIFICATION_WM_MOUSE_EXIT:
+		pointer_inside = false
+
+func pointer_low() -> bool:
+	return pointer.y > get_viewport().get_visible_rect().size.y*0.86
 
 func mouse_axis() -> Vector2:
+	# Resting the cursor at the bottom edge, or outside the game, makes the runner wait.
+	if pointer_low() or not pointer_inside:
+		return Vector2.ZERO
 	# Run towards the point under the cursor, measured at the runner's depth.
 	var view := get_viewport().get_visible_rect().size
 	var depth := 5.5
@@ -109,6 +121,7 @@ func respawn():
 	for hazard in course.hazards:
 		hazard.restart()
 	safe_time = 2.0
+	mouse_run = false
 	state = State.RUNNING
 	update_view(1.0)
 
@@ -123,7 +136,9 @@ func _physics_process(dt: float):
 	clock += dt
 	# Holding forward continues through the gate. Ignore Space used on a menu.
 	var axis := Input.get_vector("run_left","run_right","run_up","run_down")
-	if mouse_run and axis == Vector2.ZERO:
+	if axis != Vector2.ZERO:
+		mouse_run = false
+	elif mouse_run:
 		axis = mouse_axis()
 	if not Input.is_action_pressed("run_jump"):
 		jump_lock = false

@@ -122,7 +122,7 @@ func solve_encounter(run):
 
 func play_course(index: int):
 	var run = game.runner
-	var track = run.course.TRACKS[index]
+	var track = run.course.track
 	verify(run.course.finish==(98+14*index if index<6 else [112,112,126,126][index-6]),"Course length")
 	for j in range(1,track.size()):
 		verify(track[j][0]-track[j-1][0]>=12,"Obstacles too close")
@@ -152,6 +152,7 @@ func play_course(index: int):
 		await check_mouse(run)
 		await check_lives(run)
 		run = game.runner
+		track = run.course.track
 		game.lives = 5
 	var jumped := false
 	var lateral := false
@@ -238,20 +239,28 @@ func mouse(at: Vector2, button := 0, held := false):
 	event.global_position = at
 	root.push_input(event,true)
 
+func click(at: Vector2):
+	mouse(at,MOUSE_BUTTON_LEFT,true)
+	mouse(at,MOUSE_BUTTON_LEFT,false)
+
 func check_mouse(run):
-	mouse(Vector2(850,500))
-	mouse(Vector2(850,500),MOUSE_BUTTON_LEFT,true)
+	click(Vector2(850,400))
 	await tick(30)
 	verify(run.distance>1.5 and run.player.position.x-run.course.center(run.distance)>0.5,"Mouse does not steer")
-	mouse(Vector2(850,500),MOUSE_BUTTON_RIGHT,true)
+	verify(run.player.position.y<0.1,"First click should only start running")
+	click(Vector2(850,400))
 	await tick(6)
-	verify(run.player.position.y>0.3,"Right click does not jump")
-	mouse(Vector2(850,500),MOUSE_BUTTON_RIGHT,false)
-	mouse(Vector2(850,500),MOUSE_BUTTON_LEFT,false)
-	await tick(50)
+	verify(run.player.position.y>0.3,"Click does not jump")
+	mouse(Vector2(850,700))
+	await tick(55)
 	var rest = run.distance
-	await tick(10)
-	verify(is_equal_approx(rest,run.distance),"Released button keeps running")
+	click(Vector2(850,700))
+	await tick(6)
+	verify(is_equal_approx(rest,run.distance) and run.player.position.y<0.1,"Low cursor does not stop")
+	key("run_down",true)
+	await tick(2)
+	stop()
+	verify(not run.mouse_run,"Keyboard should take over")
 	mouse(Vector2(60,130),MOUSE_BUTTON_LEFT,true)
 	mouse(Vector2(60,130),MOUSE_BUTTON_LEFT,false)
 	verify(run.paused and not run.mouse_run,"Pause button")
@@ -300,6 +309,23 @@ func check_lives(run):
 
 func index_pairs(c) -> bool:
 	return c.stage > c.LUNG
+
+func check_variety():
+	var layouts := {}
+	var origins := {}
+	for i in 12:
+		var c = preload("res://run/course.gd").new()
+		root.add_child(c)
+		c.build(6+i%4)
+		layouts[str(c.track)] = true
+		for j in range(1,c.track.size()):
+			verify(c.track[j][0]-c.track[j-1][0]>=12,"Shuffled obstacles too close")
+			verify(c.track[j][1]<2 or c.track[j][1]!=c.track[j-1][1],"Unfair pair")
+		for n in 6:
+			c.hazards[0].restart()
+			origins[str(c.hazards[0].entry)] = true
+		c.free()
+	verify(layouts.size()>8 and origins.size()>=3,"Courses repeat themselves")
 
 func check_valve(run):
 	# Sample whole beats far from the runner, then return the clock to its start.
@@ -370,6 +396,7 @@ func solve(index: int):
 
 func run():
 	await check_bank()
+	check_variety()
 	game = load("res://Main.tscn").instantiate()
 	root.add_child(game)
 	await check_layout()

@@ -271,7 +271,7 @@ func start():
 		b.tooltip_text = FOOD[i]
 		roster_buttons[i] = b
 	pick_runner(deck.front())
-	label(box,"Klavye: WASD ve Boşluk    •    Fare: Sol tuşu basılı tutup koş, sağ tıkla zıpla",19)
+	label(box,"Klavye: WASD ve Boşluk    •    Fare: İlk tıkla koş, sonra tıkla zıpla",19)
 	go = button(box,"Ağız parkuruna başla",begin_course)
 	var row_bottom = put(box,HBoxContainer.new())
 	row_bottom.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -406,7 +406,7 @@ func toggle_pause():
 		var box = screen("Menu")
 		label(box,"Mola  •  "+Q[stage][0],32)
 		label(box,"Klavye:  WASD / Yön tuşları ile koş, Boşluk ile zıpla")
-		label(box,"Fare:  Sol tuşu basılı tutup imlece doğru koş, sağ tıkla zıpla")
+		label(box,"Fare:  İlk tıkla koş, sonra tıkla zıpla. İmleç yön verir, en alta indirince durur")
 		if stage < FIRST_OTHER_SYSTEM:
 			label(box,"Turuncu engelden atla. Mavi duvarı dolaş. Mor duvarın hareketini izle.",18)
 			label(box,"Bir fen nöbetçisi yolunu keserse sorusunu yanıtla.",18)
