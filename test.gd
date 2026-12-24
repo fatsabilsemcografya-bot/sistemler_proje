@@ -171,10 +171,9 @@ func play_course(level: int):
 		track = run.course.track
 		game.lives = 5
 	if in_vessel or in_kidney:
-		verify(run.team.members.size()==game.squad.size() if run.team!=null else game.squad.is_empty(),"Survivors should follow")
+		verify(run.team.foods==game.squad if run.team!=null else game.squad.is_empty(),"Survivors should follow in the chosen order")
 	else:
-		verify(run.team.members.size()==5 and not game.squad.has(game.chosen),"Five friends should follow")
-		verify(range(3).all(func(g): return game.squad.any(func(f): return f/5==g)),"Every food group should join")
+		verify(run.team.foods==[0,2,7,9,12],"The chosen friends should follow in order")
 	var jumped := false
 	var lateral := false
 	var previous_wall_x := 0.0
@@ -329,11 +328,15 @@ func crash(run):
 	await tick(2)
 
 func check_lives(run):
+	if run.course.stage==6:
+		verify(game.squad==[12,0,7,2,9],"Chosen order was not applied")
 	var energy: int = game.energy
 	game.energy += 7
 	var friends: int = game.squad.size()
 	if friends>0:
+		var next: Array = game.squad.slice(1)
 		await crash(run)
+		verify(game.squad==next and run.team.foods==next,"Friends must go in the chosen order")
 		verify(run.state==run.State.RUNNING and game.lives==5 and run.team.members.size()==friends-1 and game.squad.size()==friends-1,"A friend must take the hit")
 		# A lone microbe may already be walking in again from the far end.
 		var left = run.course.hazards[0]
@@ -407,6 +410,21 @@ func check_shots(run):
 	c.calm(run.distance)
 	if lent:
 		c.hazards.pop_back().queue_free()
+
+func check_order():
+	game.go.pressed.emit()
+	verify(game.runner==null and game.go.disabled and game.friend_buttons.size()==5,"Order must be asked before circulation")
+	await check_layout()
+	for i in [4,1,0]:
+		game.friend_buttons[i].pressed.emit()
+	game.toggle_order(1)
+	game.confirm_order()
+	verify(game.runner==null and game.go.disabled,"Started with an incomplete order")
+	for i in [2,1,3]:
+		game.toggle_order(i)
+	await check_layout()
+	var expected := [12,0,7,2,9]
+	verify(game.order.map(func(i): return game.squad[i])==expected and not game.go.disabled,"Wrong order")
 
 func check_variety():
 	var layouts := {}
@@ -498,25 +516,19 @@ func run():
 	game.choose(0)
 	game.undo()
 	verify(game.go.disabled and game.deck.is_empty(),"Lab undo failed")
-	# Fifteen cards are enough, even when they all come from one group.
-	for i in 14:
+	# Five cards make a team, even when they all come from one group.
+	for i in 4:
 		game.choose(6)
-	verify(game.go.disabled,"Fourteen cards should not start")
-	game.choose(6)
-	verify(not game.go.disabled,"Unbalanced team rejected")
+	verify(game.go.disabled,"Four cards should not start")
+	for i in 3:
+		game.choose(6)
+	verify(not game.go.disabled and game.deck.size()==5,"Unbalanced team rejected")
 	game.go.pressed.emit()
+	verify(game.roster_buttons.size()==15 and game.chosen==0,"Runner should come from all foods")
 	game.go.pressed.emit()
 	await tick(4)
-	verify(game.runner!=null and game.runner.team.members.size()==5 and game.energy==0,"Unbalanced team cannot run")
+	verify(game.runner!=null and game.runner.team.foods==[6,6,6,6,6] and game.energy==0 and game.shield==15,"Unbalanced team cannot run")
 	game.abandon()
-	game.lab()
-	for i in 13:
-		game.choose(1)
-	game.choose(7)
-	game.choose(12)
-	game.start()
-	game.pick_runner(11)
-	verify(game.chosen==1 and game.roster_buttons.size()==3,"Allowed unselected runner")
 	game.lab()
 	game.balanced()
 	verify(not game.go.disabled,"Balanced deck rejected")
@@ -534,6 +546,7 @@ func run():
 			await check_layout()
 			game.quiz()
 			verify(not game.active,"Quiz opened before the run")
+			await check_order()
 			game.go.pressed.emit()
 		if i == 11:
 			verify(game.runner==null and game.layers.back().name=="Map","Excretion needs an introduction")
@@ -559,6 +572,7 @@ func run():
 	verify(game.layers.back().name=="Report" and game.mistakes==26 and game.cleared_guards==9 and hosts==[3,3,3],"Incorrect report")
 	game.menu()
 	game.quick_start()
+	verify(game.squad==null and game.energy==20,"Old team kept")
 	game.go.pressed.emit()
 	await tick(4)
 	verify(game.cleared_guards==0 and game.mistakes==0,"Stale challenges")

@@ -27,17 +27,31 @@ func home(_args):
 	game.menu()
 
 func jump(args):
+	game = get_tree().current_scene
+	# Reuse the team the player built, otherwise preview a ready one.
+	var built: bool = game.custom_team and game.deck.size()==game.TEAM_SIZE
+	var foods: Array = game.deck.duplicate()
+	var leader: int = game.chosen if built else 11
 	reset()
-	game.quick_start()
-	# The page can preview a built team without visiting the lab.
-	game.custom_team = args.size()>1 and bool(args[1])
-	game.pick_runner(11)
+	if args.size()>1 and bool(args[1]):
+		game.lab()
+		game.balanced()
+		if built:
+			game.deck = foods
+			game.refresh()
+		game.start()
+	else:
+		game.quick_start()
+	game.pick_runner(leader)
 	game.stage = int(args[0])
 	if not game.is_course(game.stage):
 		game.stage = 0
 	# Courses after the lungs start with cargo so delivery can be tried directly.
 	game.oxygen = 8 if game.stage > game.LUNGS-3 else 0
-	game.begin_course()
+	if game.custom_team and game.stage == game.FIRST_OTHER_SYSTEM:
+		game.choose_order()
+	else:
+		game.begin_course()
 
 func press(args):
 	var action := "run_"+str(args[0])

@@ -66,7 +66,12 @@ var zapped := 0
 # Foods still following the runner. Null until the first course of a tour starts.
 var squad = null
 var custom_team := false
-const SQUAD_SIZE := 5
+const TEAM_SIZE := 5
+# Five team cards carry the energy of the fifteen foods in a quick start.
+const CARD_VALUE := 3
+var friend_buttons := {}
+# Squad positions in the order they will protect the runner. The first one goes first.
+var order := []
 var runner
 var dashboard
 var chosen := -1
@@ -190,7 +195,7 @@ func lab():
 	mistakes = 0
 	var box = screen("Lab")
 	label(box,"Besin Seçim Laboratuvarı",32)
-	label(box,"İstediğin 15 besini seç. Tekrar serbest. Dengeli öneri 5 + 5 + 5.")
+	label(box,"Arkandan gelecek 5 arkadaşını seç. Aynı besini birden çok kez ekleyebilirsin.")
 	var grid = put(box,GridContainer.new())
 	grid.columns = 5
 	for i in 15:
@@ -211,7 +216,7 @@ func lab():
 	refresh()
 
 func choose(i):
-	if deck.size() < 15:
+	if deck.size() < TEAM_SIZE:
 		deck.append(i)
 		refresh()
 
@@ -220,7 +225,7 @@ func undo():
 	refresh()
 
 func balanced():
-	deck = range(15)
+	deck = [0,2,7,9,12]
 	refresh()
 
 func refresh():
@@ -231,17 +236,18 @@ func refresh():
 	for i in deck:
 		count_groups[i/5] += 1
 		picture(tube,icon(i),40).tooltip_text = FOOD[i]
-	stats.text = "%d / 15     Karbonhidrat %d  •  ATP +%d      Protein %d  •  Kalkan +%d      Yağ %d  •  Rezerv %d sn" % [deck.size(),count_groups[0],count_groups[0]*4,count_groups[1],count_groups[1],count_groups[2],count_groups[2]*5]
-	go.disabled = deck.size()!=15
+	stats.text = "%d / %d     Karbonhidrat %d  •  ATP +%d      Protein %d  •  Kalkan +%d      Yağ %d  •  Rezerv %d sn" % [deck.size(),TEAM_SIZE,count_groups[0],count_groups[0]*4*CARD_VALUE,count_groups[1],count_groups[1]*CARD_VALUE,count_groups[2],count_groups[2]*5*CARD_VALUE]
+	go.disabled = deck.size()!=TEAM_SIZE
 	go.modulate.a = 0.45 if go.disabled else 1.0
 
 func start():
-	if deck.size()!=15:
+	if deck.size() != (TEAM_SIZE if custom_team else 15):
 		return
 	clear()
-	energy = count_groups[0]*4
-	shield = count_groups[1]
-	reserve = count_groups[2]*5.0
+	var value := CARD_VALUE if custom_team else 1
+	energy = count_groups[0]*4*value
+	shield = count_groups[1]*value
+	reserve = count_groups[2]*5.0*value
 	stage = 0
 	combo = 0
 	best = 0
@@ -284,9 +290,7 @@ func start():
 	roster.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	roster.columns = 5
 	roster_buttons.clear()
-	for i in deck:
-		if roster_buttons.has(i):
-			continue
+	for i in 15:
 		var b = button(roster,"",pick_runner.bind(i),TINT[i/5])
 		b.icon = icon(i)
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -294,8 +298,9 @@ func start():
 		b.custom_minimum_size = Vector2(100,88)
 		b.tooltip_text = FOOD[i]
 		roster_buttons[i] = b
-	pick_runner(deck.front())
-	label(box,"Klavye: WASD ve Boşluk    •    Fare: İlk tıkla koş, sonra tıkla zıpla"+("    •    Takımın arkandan gelir" if custom_team else ""),19)
+	# Start with a food that is not already one of the friends.
+	pick_runner(range(15).filter(func(i): return not custom_team or not deck.has(i)).front())
+	label(box,"Klavye: WASD ve Boşluk    •    Fare: İlk tıkla koş, sonra tıkla zıpla"+("    •    5 arkadaşın arkandan gelir" if custom_team else ""),19)
 	go = button(box,"Ağız parkuruna başla",begin_course)
 	var row_bottom = put(box,HBoxContainer.new())
 	row_bottom.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -303,8 +308,6 @@ func start():
 	button(row_bottom,"Ana menü",menu,"Purple")
 
 func pick_runner(food: int):
-	if not deck.has(food):
-		return
 	chosen = food
 	for key in roster_buttons:
 		roster_buttons[key].modulate = Color.WHITE if key == chosen else Color("b4c0cf")
@@ -343,21 +346,73 @@ func runner_kind() -> int:
 func runner_name() -> String:
 	return FOOD[chosen] if stage < FIRST_OTHER_SYSTEM else ["Alyuvar","Su damlası","Akyuvar","Sinyal"][runner_kind()-RED_CELL]
 
-func pick_squad() -> Array:
-	# Spread the few places over the whole deck, so every food group can join.
-	var rest = deck.duplicate()
-	rest.erase(chosen)
-	rest.sort()
-	var picked := []
-	for i in mini(SQUAD_SIZE,rest.size()):
-		picked.append(rest[i*rest.size()/SQUAD_SIZE])
-	return picked
+func choose_order():
+	ready_squad()
+	clear()
+	order = []
+	var box = screen("Map")
+	label(box,"Seni kim, hangi sırayla korusun?",34)
+	label(box,"Mikrop sana çarpacakken bu sıradaki arkadaşın kendini feda eder. Önce 1. olacak arkadaşına tıkla.",19)
+	var row = put(box,HBoxContainer.new())
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	friend_buttons.clear()
+	for i in squad.size():
+		var b = button(row,"",toggle_order.bind(i),TINT[squad[i]/5])
+		b.icon = icon(squad[i])
+		b.add_theme_constant_override("icon_max_width",110)
+		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.custom_minimum_size = Vector2(205,190)
+		friend_buttons[i] = b
+	stats = label(box,"",19)
+	var controls = put(box,HBoxContainer.new())
+	controls.alignment = BoxContainer.ALIGNMENT_CENTER
+	button(controls,"Benim için sırala",auto_order,"Gold")
+	button(controls,"Baştan sırala",clear_order,"Coral")
+	go = button(controls,Q[stage][0]+" parkuruna başla",confirm_order)
+	refresh_order()
+
+func toggle_order(i: int):
+	if order.has(i):
+		order.erase(i)
+	else:
+		order.append(i)
+	refresh_order()
+
+func auto_order():
+	for i in squad.size():
+		if not order.has(i):
+			order.append(i)
+	refresh_order()
+
+func clear_order():
+	order = []
+	refresh_order()
+
+func refresh_order():
+	for i in friend_buttons:
+		var place: int = order.find(i)
+		friend_buttons[i].text = FOOD[squad[i]]+("\n%d. sırada" % (place+1) if place>=0 else "\nSıra seç")
+		friend_buttons[i].modulate = Color.WHITE if place>=0 else Color("9aa7b8")
+	var done: bool = order.size() == squad.size()
+	stats.text = "Sıra hazır! Değiştirmek için bir arkadaşına yeniden tıkla." if done else "Şimdi %d. sıradaki arkadaşını seç" % (order.size()+1)
+	go.disabled = not done
+	go.modulate.a = 1.0 if done else 0.45
+
+func confirm_order():
+	if order.size() != squad.size():
+		return
+	squad = order.map(func(i): return squad[i])
+	begin_course()
+
+func ready_squad():
+	if squad == null:
+		# Only a team built in the lab follows. Quick start runs alone.
+		squad = deck.duplicate() if custom_team else []
 
 func begin_course():
 	clear()
-	if squad == null:
-		# Only a team built in the lab follows. Quick start runs alone.
-		squad = pick_squad() if custom_team else []
+	ready_squad()
 	course_start = {squad=squad.duplicate(),energy=energy,oxygen=oxygen,delivered=delivered,removed=removed,caught=caught,zapped=zapped,total_collected=total_collected}
 	backdrop.hide()
 	runner = put(self,RUN_SCENE.instantiate())
@@ -547,7 +602,10 @@ func route():
 		label(box,"Besinin sindirildi. Şimdi bir alyuvarsın!   Akciğerde O₂ topla, vücut hücrelerine ulaştır.",20).modulate = Color("ffda74")
 		label(box,"Pıhtıdan atla   •   Kolesterol plağını dolaş   •   Kapakçık açılınca geç   •   Boşluk: antikor at   •   Tıkla veya E: zıpla",18)
 		label(box,danger_text(),18).modulate = Color("ff9aa5")
-		go = button(box,Q[stage][0]+" parkuruna başla",begin_course)
+		if custom_team and stage == FIRST_OTHER_SYSTEM:
+			go = button(box,"Koruma sırasını seç   →",choose_order)
+		else:
+			go = button(box,Q[stage][0]+" parkuruna başla",begin_course)
 	elif stage >= KIDNEY_END:
 		label(box,"Son bölüm!   Önce akyuvar olup mikropları yakala, sonra sinyal olup beyne ulaş.",20).modulate = Color("ffda74")
 		label(box,"Atıktan ve miyelinden atla   •   Dar geçidi dolaş   •   Kapakçık ve sinaps açılınca geç",18)
@@ -742,7 +800,7 @@ func report():
 	label(box,"Antikorla durdurulan mikrop   •   %d      (Antikorları akyuvarlar üretir.)" % zapped)
 	for i in 3:
 		label(box,"%s   × %d" % [GROUPS[i],count_groups[i]])
-	label(box,"Denge rozeti kazandın!" if count_groups == [5,5,5] else "Yeni turda her gruptan beş kart deneyebilirsin.")
+	label(box,"Denge rozeti kazandın!" if not count_groups.has(0) else "Yeni turda her gruptan en az bir besin deneyebilirsin.")
 	label(box,"Gerçek öğünlerde çeşitlilik önemlidir. Kart oranları porsiyon önerisi değildir.",17)
 	button(box,"Yeni takım kur",lab)
 	button(box,"Ana menü",menu,"Gold")

@@ -4,9 +4,9 @@ Godot 4.7.2 ile proje yöneticisinden `project.godot` dosyasını içe aktar ve 
 
 ## Nasıl oynanır?
 
-**Hızlı başla** ile 15 besinden birini seç veya **Kendi takımımı kur** ile laboratuvarda bir takım oluştur.
-Özel takımla oynarken yalnızca eklediğin besinlerden birini kontrol edebilirsin.
-**Kendi takımımı kur** ile oynarsan takımından 5 arkadaş bütün parkurlarda zıplayarak arkandan gelir. Engellere takılmaz ve seni yavaşlatmaz. Hızlı başlada tek koşarsın.
+**Hızlı başla** ile hemen başla veya **Kendi takımımı kur** ile laboratuvarda 5 kişilik bir takım oluştur.
+Koşucunu iki durumda da 15 besin arasından ayrıca seçersin.
+**Kendi takımımı kur** ile oynarsan seçtiğin **5 arkadaş** bütün parkurlarda zıplayarak arkandan gelir. Dolaşım başlamadan önce seni hangi sırayla koruyacaklarını da sen belirlersin. Engellere takılmaz ve seni yavaşlatmazlar. Hızlı başlada tek koşarsın.
 Koşucunun 3B modelini gördükten sonra **Ağız parkuruna başla** düğmesine bas.
 
 ![Ağız parkurundaki avokado, ATP küreleri ve engeller](docs/parkur.png)
@@ -113,7 +113,7 @@ Uyarı miyelinli sinirde boğumdan boğuma atlar, bu yüzden sinyal miyelin kıl
 
 ![Takım avokadonun arkasında koşuyor](docs/takim.png)
 
-Takım yalnızca **Kendi takımımı kur** seçilince gelir. Takımdan 5 arkadaş bütün parkurlarda arkandan zıplar.
+Takım yalnızca **Kendi takımımı kur** seçilince gelir. Seçtiğin 5 arkadaş bütün parkurlarda arkandan zıplar.
 Dolaşım, boşaltım ve koordinasyonda düşman sana değerse önce bir arkadaşın kendini feda eder, düşman da yok olur.
 Bu üç bölümde Boşluk veya sağ tık ateş eder, E veya sol tık zıplatır. Her düşman tek atışta yok olur.
 
@@ -155,28 +155,29 @@ Canlı kaynak taraması yapılmadı. Bu özet, sağlanan tasarım belgesindeki y
 
 ## Besin laboratuvarı
 
-15 kart seç. Takımın dengeli olması gerekmez, hepsi aynı gruptan da olabilir. Denge rozeti 5 + 5 + 5 seçene verilir.
+5 kart seç. Takımın dengeli olması gerekmez, hepsi aynı gruptan da olabilir. Denge rozeti her gruptan en az bir besin seçene verilir.
+Hızlı başlada 20 ATP, 5 kalkan ve 25 saniye rezervle başlarsın.
 Örnek değerler 100 gramda yaklaşık gramdır ve çeşide, pişirmeye göre değişir.
 Kart tek bir besin öğesini izler. Örneğin bademin yağ miktarı protein miktarından fazladır.
 Oyun puanları gerçek ATP, süre veya porsiyon ölçümü değildir.
 
 |Kart|İzlenen öğe (g)|Organ ve enzim|Katkı|
 |---|---|---|---|
-|Elma|14 karbonhidrat|İnce bağırsak, sakkaraz (sakkaroz için)|4 ATP|
-|Tam buğday ekmeği|43 karbonhidrat|Ağız ve ince bağırsak, amilaz|4 ATP|
-|Muz|23 karbonhidrat|Ağız ve ince bağırsak, amilaz (nişasta)|4 ATP|
-|Yulaf (kuru)|66 karbonhidrat|Ağız ve ince bağırsak, amilaz|4 ATP|
-|Makarna (pişmiş)|31 karbonhidrat|Ağız ve ince bağırsak, amilaz|4 ATP|
-|Yumurta|13 protein|Mide, pepsin → ince bağırsak, proteazlar|1 kalkan|
-|Yoğurt|4 protein|Mide, pepsin → ince bağırsak, proteazlar|1 kalkan|
-|Mercimek (haşlanmış)|9 protein|Mide, pepsin → ince bağırsak, proteazlar|1 kalkan|
-|Balık (somon)|20 protein|Mide, pepsin → ince bağırsak, proteazlar|1 kalkan|
-|Badem|21 protein|Mide, pepsin → ince bağırsak, proteazlar|1 kalkan|
-|Zeytinyağı|100 yağ|İnce bağırsak, pankreas lipazı|5 sn|
-|Avokado|15 yağ|İnce bağırsak, pankreas lipazı|5 sn|
-|Ceviz|65 yağ|İnce bağırsak, pankreas lipazı|5 sn|
-|Tereyağı|81 yağ|İnce bağırsak, pankreas lipazı|5 sn|
-|Chia tohumu|31 yağ|İnce bağırsak, pankreas lipazı|5 sn|
+|Elma|14 karbonhidrat|İnce bağırsak, sakkaraz (sakkaroz için)|12 ATP|
+|Tam buğday ekmeği|43 karbonhidrat|Ağız ve ince bağırsak, amilaz|12 ATP|
+|Muz|23 karbonhidrat|Ağız ve ince bağırsak, amilaz (nişasta)|12 ATP|
+|Yulaf (kuru)|66 karbonhidrat|Ağız ve ince bağırsak, amilaz|12 ATP|
+|Makarna (pişmiş)|31 karbonhidrat|Ağız ve ince bağırsak, amilaz|12 ATP|
+|Yumurta|13 protein|Mide, pepsin → ince bağırsak, proteazlar|3 kalkan|
+|Yoğurt|4 protein|Mide, pepsin → ince bağırsak, proteazlar|3 kalkan|
+|Mercimek (haşlanmış)|9 protein|Mide, pepsin → ince bağırsak, proteazlar|3 kalkan|
+|Balık (somon)|20 protein|Mide, pepsin → ince bağırsak, proteazlar|3 kalkan|
+|Badem|21 protein|Mide, pepsin → ince bağırsak, proteazlar|3 kalkan|
+|Zeytinyağı|100 yağ|İnce bağırsak, pankreas lipazı|15 sn|
+|Avokado|15 yağ|İnce bağırsak, pankreas lipazı|15 sn|
+|Ceviz|65 yağ|İnce bağırsak, pankreas lipazı|15 sn|
+|Tereyağı|81 yağ|İnce bağırsak, pankreas lipazı|15 sn|
+|Chia tohumu|31 yağ|İnce bağırsak, pankreas lipazı|15 sn|
 
 Serbest glikoz ve fruktoz doğrudan emilebilir. Glikoz, amino asit ve yağ asidi etiketleri temsilîdir.
 Yanlış cevap bir ATP götürür ve varsa bir kalkan tüketir. Kalkan ve süre birlikte tükenmişse
