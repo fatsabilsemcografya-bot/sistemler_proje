@@ -52,6 +52,7 @@ var delivered := 0
 var zapped := 0
 # Foods still following the runner. Null until the first course of a tour starts.
 var squad = null
+const SQUAD_SIZE := 5
 var runner
 var dashboard
 var chosen := -1
@@ -300,11 +301,20 @@ func pick_runner(food: int):
 	spin.tween_property(model,"rotation:y",0.34,1.4)
 	spin.tween_property(model,"rotation:y",-0.34,1.4)
 
+func pick_squad() -> Array:
+	# Spread the few places over the whole deck, so every food group can join.
+	var rest = deck.duplicate()
+	rest.erase(chosen)
+	rest.sort()
+	var picked := []
+	for i in mini(SQUAD_SIZE,rest.size()):
+		picked.append(rest[i*rest.size()/SQUAD_SIZE])
+	return picked
+
 func begin_course():
 	clear()
 	if squad == null:
-		squad = deck.duplicate()
-		squad.erase(chosen)
+		squad = pick_squad()
 	course_start = {squad=squad.duplicate(),energy=energy,oxygen=oxygen,delivered=delivered,zapped=zapped,total_collected=total_collected}
 	backdrop.hide()
 	runner = put(self,RUN_SCENE.instantiate())

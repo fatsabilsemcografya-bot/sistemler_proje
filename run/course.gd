@@ -29,7 +29,7 @@ const TRACKS = [
 	[[14,0],[28,-1],[42,MOVING],[56,0],[70,1],[84,VALVE],[98,MOVING],[112,0]]
 ]
 # Microbes on the road at the same time, per vessel course.
-const SWARM = [1,1,2,2]
+const SWARM = [2,2,3,3]
 const HORIZON := 34.0
 var calm_until := 1.0
 var swarm_delay := 0.0
@@ -144,7 +144,7 @@ func move_hazards(dt: float, runner: float):
 		if not hazard.active:
 			last_lane = (last_lane+randi_range(1,2))%3
 			hazard.launch(start,last_lane)
-			swarm_delay = randf_range(2.0,4.0)
+			swarm_delay = randf_range(1.2,2.8)
 			return
 
 func microbes() -> Array:

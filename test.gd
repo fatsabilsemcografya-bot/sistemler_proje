@@ -157,7 +157,8 @@ func play_course(index: int):
 	if in_vessel:
 		verify(run.team.members.size()==game.squad.size(),"Survivors should follow into the bloodstream")
 	else:
-		verify(run.team.members.size()==14,"Whole team should follow")
+		verify(run.team.members.size()==5 and not game.squad.has(game.chosen),"Five friends should follow")
+		verify(range(3).all(func(g): return game.squad.any(func(f): return f/5==g)),"Every food group should join")
 	var jumped := false
 	var lateral := false
 	var previous_wall_x := 0.0

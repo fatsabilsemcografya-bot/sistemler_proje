@@ -6,7 +6,7 @@ Godot 4.7.2 ile proje yöneticisinden `project.godot` dosyasını içe aktar ve 
 
 **Hızlı başla** ile 15 besinden birini seç veya **Kendi takımımı kur** ile laboratuvarda bir takım oluştur.
 Özel takımla oynarken yalnızca eklediğin besinlerden birini kontrol edebilirsin.
-Takımının geri kalanı bütün parkurlarda zıplayarak arkandan gelir. Engellere takılmaz ve seni yavaşlatmaz.
+Takımından 5 arkadaş bütün parkurlarda zıplayarak arkandan gelir. Engellere takılmaz ve seni yavaşlatmaz.
 Koşucunun 3B modelini gördükten sonra **Ağız parkuruna başla** düğmesine bas.
 
 ![Ağız parkurundaki avokado, ATP küreleri ve engeller](docs/parkur.png)
