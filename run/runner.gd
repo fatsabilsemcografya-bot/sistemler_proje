@@ -4,6 +4,7 @@ signal host_ready
 signal reached_gate
 signal crossed_gate
 signal collected
+signal polluted
 signal pause_requested
 signal hurt
 signal zapped
@@ -36,7 +37,7 @@ var jump_buffer := 0.0
 var grace := 0.0
 var jump_lock := true
 var safe_time := 0.0
-# Space shoots in the bloodstream, so jumping moves to E there.
+# Space shoots from the bloodstream on, so jumping moves to E there.
 var jump_action := "run_jump"
 var fire_wait := 0.0
 var fire_click := false
@@ -274,7 +275,7 @@ func move_player(axis: Vector2, dt: float):
 	# Brief jump buffering and edge grace keep timing comfortable for beginners.
 	grace = 0.10 if player.is_on_floor() else maxf(0,grace-dt)
 	jump_buffer = maxf(0,jump_buffer-dt)
-	if Input.is_action_just_pressed(jump_action) and not jump_lock:
+	if (Input.is_action_just_pressed(jump_action) or (course.stage<course.FIRST_VESSEL and Input.is_action_just_pressed("run_leap"))) and not jump_lock:
 		jump_buffer = 0.14
 	if jump_buffer>0 and grace>0:
 		player.velocity.y = JUMP
@@ -318,6 +319,12 @@ func update_pickups():
 			continue
 		token.rotation.y = 0.56*sin(clock*3.3+token.position.z)
 		if token.position.distance_squared_to(player.position+Vector3.UP*0.85)<1.04:
+			if course.is_waste(token):
+				# Urea must stay in the tubule. Touching it only costs a point.
+				token.hide()
+				chirp(300,150,0.15)
+				polluted.emit()
+				continue
 			if course.stage == course.TISSUE:
 				# Delivery needs cargo from the lungs.
 				if oxygen == 0:

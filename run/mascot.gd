@@ -4,6 +4,9 @@ const Parts = preload("res://run/parts.gd")
 const INK = "291632"
 const CREAM = "fff6dc"
 const RED_CELL = 15
+const DROP = 16
+const WHITE_CELL = 17
+const SIGNAL = 18
 # Oxygen-poor blood is dark red, never blue.
 const BLOOD = ["92203f","f5263a"]
 var cell_parts: Array[MeshInstance3D] = []
@@ -113,6 +116,34 @@ func build(food: int):
 			rim.rotation.x = PI/2
 			cell_parts.append(rim)
 			front = 0.19
+		DROP:
+			# Water drop: a round belly that tapers to a point.
+			for i in 9:
+				var t := i/8.0
+				var r := lerpf(1.06,0.1,pow(t,0.85))
+				part(0.05*t*t,-0.06+t*0.86,0,r,r,r*0.95,"35b4f7")
+			part(-0.27,0.2,0.36,0.13,0.25,0.1,"+d9f5ff").rotation.z = -0.35
+			front = 0.475
+		WHITE_CELL:
+			# Pale bumpy cell with a lobed purple nucleus showing through.
+			part(0,0,0,1.1,1.08,1.02,"f3ecff")
+			for i in 16:
+				var y := 0.9-1.8*(i+0.5)/16
+				var a := i*2.4
+				var r := sqrt(1-y*y)
+				part(cos(a)*r*0.5,y*0.5,minf(sin(a)*r*0.47,0.3),0.24,0.24,0.24,"e2d4fb")
+			for spot in [Vector3(-0.25,-0.06,-0.36),Vector3(0,0.1,-0.42),Vector3(0.25,-0.06,-0.36)]:
+				part(spot.x,spot.y,spot.z,0.42,0.4,0.34,"8a54c7")
+			front = 0.5
+		SIGNAL:
+			# A nerve impulse: a glowing spark with a bolt on its back.
+			part(0,0,0,0.98,0.98,0.92,"ffd21f")
+			for i in 8:
+				var a := i*TAU/8+0.2
+				part(cos(a)*0.53,sin(a)*0.53,-0.05,0.2,0.2,0.2,"+fff6a8")
+			for i in 3:
+				art.block(torso,Vector3([0.12,0,-0.12][i],[0.24,0,-0.24][i],-0.46),Vector3(0.16,0.36,0.08),"+ffffff").rotation.z = [-0.5,1.0,-0.5][i]
+			front = 0.45
 	for side in [-1,1]:
 		part(side*0.192,face_y+0.04,front-0.03,0.158,0.19,0.15,INK)
 		part(side*0.192-0.02,face_y+0.071,front+0.04,0.047,0.047,0.03,"+ffffff")

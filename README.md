@@ -4,9 +4,9 @@ Godot 4.7.2 ile proje yöneticisinden `project.godot` dosyasını içe aktar ve 
 
 ## Nasıl oynanır?
 
-**Hızlı başla** ile 15 besinden birini seç veya **Kendi takımımı kur** ile laboratuvarda bir takım oluştur.
-Özel takımla oynarken yalnızca eklediğin besinlerden birini kontrol edebilirsin.
-Ardından takımından **5 arkadaş seç**. Bütün parkurlarda zıplayarak arkandan gelirler. Dolaşım başlamadan önce seni hangi sırayla koruyacaklarını da sen belirlersin. Engellere takılmaz ve seni yavaşlatmaz.
+**Hızlı başla** ile hemen başla veya **Kendi takımımı kur** ile laboratuvarda 5 kişilik bir takım oluştur.
+Koşucunu iki durumda da 15 besin arasından ayrıca seçersin.
+**Kendi takımımı kur** ile oynarsan seçtiğin **5 arkadaş** bütün parkurlarda zıplayarak arkandan gelir. Dolaşım başlamadan önce seni hangi sırayla koruyacaklarını da sen belirlersin. Engellere takılmaz ve seni yavaşlatmazlar. Hızlı başlada tek koşarsın.
 Koşucunun 3B modelini gördükten sonra **Ağız parkuruna başla** düğmesine bas.
 
 ![Ağız parkurundaki avokado, ATP küreleri ve engeller](docs/parkur.png)
@@ -15,7 +15,9 @@ Koşucunun 3B modelini gördükten sonra **Ağız parkuruna başla** düğmesine
 |---|---|
 | W / ↑ ve S / ↓ | İleri koş ve geri dön |
 | A / ← ve D / → | Sola veya sağa yönel, mavi duvarın açık tarafına geç |
-| Boşluk | Turuncu engeli aşmak için koşarken zıpla |
+| Boşluk | Sindirimde zıpla, sonraki bölümlerde düşmana ateş et |
+| E | Zıpla |
+| Fare sağ tuşu | Sindirimden sonra ateş et |
 | 1 / 2 / 3 | Fen nöbetçisinin sorusuna cevap ver |
 | Fare tıklaması | İlk tıkla koşu başlar, sonraki her tıkta zıpla |
 | Fare imleci | Yön ver. İmleci en alta indirince dur |
@@ -58,8 +60,8 @@ Gerçekte antikorları akyuvarlar üretir, alyuvarın atması oyuna özgüdür.
 
 ![Kalp kapakçığı açılıyor](docs/dolasim-kapakcik.png)
 
-Mikrop sana çarpmak üzereyken takımından biri önüne atlar. Mikrop da o da yok olur, can gitmez.
-Kaybettiğin arkadaşlar sonraki parkurlarda geri gelmez. **Takım bitip tek kalınca** her çarpma bir can götürür.
+Takım kurduysan, mikrop sana çarpmak üzereyken takımından biri önüne atlar. Mikrop da o da yok olur, can gitmez.
+Kaybettiğin arkadaşlar sonraki parkurlarda geri gelmez. **Takım bitince veya hızlı başlada** her çarpma bir can götürür.
 Dolaşım turuna **5 canla** başlarsın. Can kaybedince son geçtiğin engelin arkasından devam eder, iki saniye korunursun.
 Engellerin sırası, mikropların hareketi ve karşıdan gelenlerin çıkış yeri her denemede değişir.
 Canların bitince aynı parkuru 5 canla ve parkura başladığın takımla yeniden deneyebilirsin. Sindirim parkurlarında can kaybı yoktur.
@@ -68,6 +70,52 @@ Akciğer kılcallarında mavi **O₂ moleküllerini** topla. Alyuvar koyu kırm�
 Vücut kılcallarında O₂ taşırken mor çekirdekli **hücrelere** dokun. Her teslimat bir O₂ harcar ve iki ATP kazandırır.
 Hiç toplamasan bile akciğerden en az üç O₂ ile çıkarsın. Dolaşımda fen nöbetçisi yoktur.
 O₂ sayısı ve ATP kazancı oyun puanıdır, gerçek ölçü değildir.
+
+### Boşaltım parkurları
+
+![Su damlası Bowman kapsülünde koşuyor](docs/bosaltim-kapsul.png)
+
+Solunum sorusundan sonra bir **su damlası** olursun, çünkü alyuvarlar sağlıklı böbrekte süzülmez. Kontroller aynıdır.
+
+**Bowman kapsülü → Nefron kanalcığı → Üreter → Mesane ve üretra**
+
+| Parkur | Görev |
+|---|---|
+| Bowman kapsülü | Kandan süzülen su damlalarını topla. |
+| Nefron kanalcığı | Glikoz, su ve amino asidi kana döndür. Mor üreye dokunursan bir ATP kaybedersin. |
+| Üreter, mesane ve üretra | Artık üreyi topla ve vücuttan uzaklaştır. Toplam, karnede görünür. |
+
+| Engel | Ne yapmalı? |
+|---|---|
+| Böbrek taşı | Koşarken zıpla. |
+| Tuz kristalleri | Okların gösterdiği açık taraftan geç. |
+| Mikrop | Değersen bir can gider. Ateş et veya uzaklaşınca boş taraftan geç. |
+| Süzme aralığı, kasılan duvar, büzgen kas | Açılınca geç. Arkandan kapanır. |
+
+![Nefron kanalcığında geri emilim](docs/bosaltim-kanalcik.png)
+
+Gerçekte ürenin bir kısmı da geri emilir, süzme aralıkları açılıp kapanmaz. Oyun bunları sadeleştirir.
+Boşaltıma 5 canla başlarsın. Karşıdan gelen engel ve fen nöbetçisi yoktur.
+
+### Son bölüm: koordinasyon parkurları
+
+![Sinyal ve takımı sinir sisteminde](docs/sinir-sistemi.png)
+
+| Parkur | Koşucu | Görev | Engeller |
+|---|---|---|---|
+| Bağışıklık | Akyuvar | Küçük mikropları yakala | Hücre atığı, şişmiş doku, lenf kapakçığı, büyük mikrop, karşıdan gelen virüs |
+| Sinir sistemi | Sinyal | Na+ iyonlarını topla ve beyne ulaş | Miyelin kılıf, hasarlı lif, sinaps, toksin |
+
+Bölüme 5 canla başlarsın. Büyük mikrop, virüs ve toksin can götürür. Son kapıdan geçince karnen açılır.
+Uyarı miyelinli sinirde boğumdan boğuma atlar, bu yüzden sinyal miyelin kılıfın üstünden zıplar.
+
+### Takım arkadaşları
+
+![Takım avokadonun arkasında koşuyor](docs/takim.png)
+
+Takım yalnızca **Kendi takımımı kur** seçilince gelir. Seçtiğin 5 arkadaş bütün parkurlarda arkandan zıplar.
+Dolaşım, boşaltım ve koordinasyonda düşman sana değerse önce bir arkadaşın kendini feda eder, düşman da yok olur.
+Bu üç bölümde Boşluk veya sağ tık ateş eder, E veya sol tık zıplatır. Her düşman tek atışta yok olur.
 
 ### Fen nöbetçileri
 
@@ -82,7 +130,7 @@ Nöbetçi önüne çıktığında koşu ve zıplama durur. Fare veya 1, 2, 3 tu�
 Yanlış yanıtta ipucunu okuyarak tekrar dene. Doğru yanıtın açıklamasını okuduktan sonra **Koşuya dön** düğmesiyle aynı noktadan devam et.
 
 Her parkurun sonundaki organ sorusunu da çözmen gerekir. Doğru cevaptan sonra **Kapıyı aç** düğmesine bas ve yeşil geçitten koşarak geç.
-On parkurdan sonra solunum, boşaltım ve koordinasyon için dört soru daha var. Toplam 23 doğru yanıtla karnene ulaşırsın.
+Dolaşımdan sonra bir solunum sorusu, ardından dört boşaltım ve iki koordinasyon parkuru gelir. Toplam 26 doğru yanıtla karnene ulaşırsın.
 
 ## Otomatik kontrol
 
@@ -93,7 +141,7 @@ godot --headless --import
 godot --headless --fixed-fps 60 -s test.gd
 ```
 
-Test 24 soru kartını kontrol eder, 15 modeli oluşturur ve on parkuru Godot girdileriyle oynar. Dokuz karşılaşmada ve 14 biyo-geçitte yanlış cevap, hareket kilidi ve doğru cevap akışını sınar. Başarılı koşunun son satırı `PASS` olur.
+Test 24 soru kartını kontrol eder, 15 modeli oluşturur ve 16 parkuru Godot girdileriyle oynar. Dokuz karşılaşmada ve 17 biyo-geçitte yanlış cevap, hareket kilidi ve doğru cevap akışını sınar. Başarılı koşunun son satırı `PASS` olur.
 
 ## Tasarımı yönlendiren beş ilke
 
@@ -107,28 +155,29 @@ Canlı kaynak taraması yapılmadı. Bu özet, sağlanan tasarım belgesindeki y
 
 ## Besin laboratuvarı
 
-Her gruptan en az bir kartla 15 seçime ulaş. Tekrar seçebilir veya dengeli doldurabilirsin.
+5 kart seç. Takımın dengeli olması gerekmez, hepsi aynı gruptan da olabilir. Denge rozeti her gruptan en az bir besin seçene verilir.
+Hızlı başlada 20 ATP, 5 kalkan ve 25 saniye rezervle başlarsın.
 Örnek değerler 100 gramda yaklaşık gramdır ve çeşide, pişirmeye göre değişir.
 Kart tek bir besin öğesini izler. Örneğin bademin yağ miktarı protein miktarından fazladır.
 Oyun puanları gerçek ATP, süre veya porsiyon ölçümü değildir.
 
 |Kart|İzlenen öğe (g)|Organ ve enzim|Katkı|
 |---|---|---|---|
-|Elma|14 karbonhidrat|İnce bağırsak, sakkaraz (sakkaroz için)|4 ATP|
-|Tam buğday ekmeği|43 karbonhidrat|Ağız ve ince bağırsak, amilaz|4 ATP|
-|Muz|23 karbonhidrat|Ağız ve ince bağırsak, amilaz (nişasta)|4 ATP|
-|Yulaf (kuru)|66 karbonhidrat|Ağız ve ince bağırsak, amilaz|4 ATP|
-|Makarna (pişmiş)|31 karbonhidrat|Ağız ve ince bağırsak, amilaz|4 ATP|
-|Yumurta|13 protein|Mide, pepsin → ince bağırsak, proteazlar|1 kalkan|
-|Yoğurt|4 protein|Mide, pepsin → ince bağırsak, proteazlar|1 kalkan|
-|Mercimek (haşlanmış)|9 protein|Mide, pepsin → ince bağırsak, proteazlar|1 kalkan|
-|Balık (somon)|20 protein|Mide, pepsin → ince bağırsak, proteazlar|1 kalkan|
-|Badem|21 protein|Mide, pepsin → ince bağırsak, proteazlar|1 kalkan|
-|Zeytinyağı|100 yağ|İnce bağırsak, pankreas lipazı|5 sn|
-|Avokado|15 yağ|İnce bağırsak, pankreas lipazı|5 sn|
-|Ceviz|65 yağ|İnce bağırsak, pankreas lipazı|5 sn|
-|Tereyağı|81 yağ|İnce bağırsak, pankreas lipazı|5 sn|
-|Chia tohumu|31 yağ|İnce bağırsak, pankreas lipazı|5 sn|
+|Elma|14 karbonhidrat|İnce bağırsak, sakkaraz (sakkaroz için)|12 ATP|
+|Tam buğday ekmeği|43 karbonhidrat|Ağız ve ince bağırsak, amilaz|12 ATP|
+|Muz|23 karbonhidrat|Ağız ve ince bağırsak, amilaz (nişasta)|12 ATP|
+|Yulaf (kuru)|66 karbonhidrat|Ağız ve ince bağırsak, amilaz|12 ATP|
+|Makarna (pişmiş)|31 karbonhidrat|Ağız ve ince bağırsak, amilaz|12 ATP|
+|Yumurta|13 protein|Mide, pepsin → ince bağırsak, proteazlar|3 kalkan|
+|Yoğurt|4 protein|Mide, pepsin → ince bağırsak, proteazlar|3 kalkan|
+|Mercimek (haşlanmış)|9 protein|Mide, pepsin → ince bağırsak, proteazlar|3 kalkan|
+|Balık (somon)|20 protein|Mide, pepsin → ince bağırsak, proteazlar|3 kalkan|
+|Badem|21 protein|Mide, pepsin → ince bağırsak, proteazlar|3 kalkan|
+|Zeytinyağı|100 yağ|İnce bağırsak, pankreas lipazı|15 sn|
+|Avokado|15 yağ|İnce bağırsak, pankreas lipazı|15 sn|
+|Ceviz|65 yağ|İnce bağırsak, pankreas lipazı|15 sn|
+|Tereyağı|81 yağ|İnce bağırsak, pankreas lipazı|15 sn|
+|Chia tohumu|31 yağ|İnce bağırsak, pankreas lipazı|15 sn|
 
 Serbest glikoz ve fruktoz doğrudan emilebilir. Glikoz, amino asit ve yağ asidi etiketleri temsilîdir.
 Yanlış cevap bir ATP götürür ve varsa bir kalkan tüketir. Kalkan ve süre birlikte tükenmişse
@@ -137,9 +186,9 @@ bir ATP daha düşer. Sıfır ATP ilerlemeyi engellemez. Solunum geçidi 8 ATP v
 ## Sahne akışı ve entegrasyon
 
 - Main (Node2D) → üç Parallax2D → Sprite2D. gut.png tam arka plan, iki ayrı hızda kayan yiyecekler orta ve ön katmanlardır.
-- Menu → isteğe bağlı Lab → Map (koşucu seçimi ve 3B önizleme) → altı kez Run + HUD + Quiz → sistem haritası → dört dolaşım parkuru → sistem haritası ve sorular → Report.
-- `run/Run.tscn` içinde CharacterBody3D, kapsül çarpışması, 3B koşucu ve takip kamerası bulunur. `runner.gd` hareket ve geçit durumlarını, `mascot.gd` besin modelleri ile kol ve bacak hareketlerini, `team.gd` arkadan gelen takımı yönetir.
-- `run/course.gd` içinde TRACKS her engelin mesafesini ve açık tarafını belirler. 0 zıplama engeli, −1 solda açıklık, 1 sağda açıklık, MOVING hareketli duvar, VALVE kapakçık demektir. `shuffled` damar engellerini her girişte karıştırır. SWARM aynı anda kaç mikrop yürüyeceğini belirler, hareketleri `run/hazard.gd` içindedir. FIRST_VESSEL ve sonrasındaki parkurlar damar engellerini kullanır. `dashboard.gd` sıradaki engele göre yönlendirme gösterir.
+- Menu → isteğe bağlı Lab → Map (koşucu seçimi ve 3B önizleme) → altı kez Run + HUD + Quiz → sistem haritası → dört dolaşım parkuru → solunum sorusu → dört boşaltım parkuru → iki koordinasyon parkuru → Report.
+- `run/Run.tscn` içinde CharacterBody3D, kapsül çarpışması, 3B koşucu ve takip kamerası bulunur. `runner.gd` hareket ve geçit durumlarını, `mascot.gd` besin modelleri ile kol ve bacak hareketlerini, `team.gd` arkadan gelen takımı, `shot.gd` atılan antikoru yönetir.
+- `run/course.gd` içinde TRACKS her engelin mesafesini ve açık tarafını belirler. 0 zıplama engeli, −1 solda açıklık, 1 sağda açıklık, MOVING hareketli duvar, VALVE kapakçık demektir. `shuffled` damardan sonraki bütün engelleri her girişte karıştırır. SWARM aynı anda kaç mikrop yürüyeceğini belirler, hareketleri `run/hazard.gd` içindedir. FIRST_VESSEL ile başlayan parkurlar damar, FIRST_KIDNEY ile başlayanlar böbrek, FIRST_COORDINATION ile başlayanlar koordinasyon engellerini kullanır. Solunum sorusu parkur olmadığı için ondan sonraki duraklarda parkur numarası durak numarasından bir küçüktür (`course_index()`). `dashboard.gd` sıradaki engele göre yönlendirme gösterir.
 - `run/science.gd` konu başına sekiz soru içerir. `run/guardian.gd` karakterleri oluşturur. `run/challenge.gd` cevapları işler. Koşu, BLOCKED durumundan ancak doğru cevap ve devam onayıyla çıkar.
 - Menü ve soru ekranları CanvasLayer → CenterContainer → PanelContainer → VBoxContainer yapısıyla başlar. game.gd etkileşimli alt düğümleri kurar.
 - HUD altındaki ColorRect ekranı bulanıklaştırır. Quiz içindeki NinePatchRect, ui.png üstündeki cam çerçeveyi kullanır. Alt üç düğme alternatif görsel olarak atlasta bulunur. Etkin düğmeler bio.tres içindeki Button, Gold, Coral ve Purple stillerini kullanır.
