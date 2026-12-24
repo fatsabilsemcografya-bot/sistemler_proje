@@ -39,7 +39,7 @@ p{margin:0 0 18px;max-width:70ch}
 <main>
 <div id="pad"><div><span></span><button data-k="up" aria-label="İleri">▲</button><span></span><button data-k="left" aria-label="Sol">◀</button><button data-k="down" aria-label="Geri">▼</button><button data-k="right" aria-label="Sağ">▶</button></div><button data-k="jump" id="jump">Zıpla</button></div>
 <h2>Dolaşım parkurları</h2><div class="grid" id="vessel"></div>
-<p class="keys">W A S D veya yön tuşlarıyla koş, boşlukla zıpla, Esc ile duraklat. Tuşlar çalışmazsa oyun ekranına bir kez tıkla.</p>
+<p class="keys"><b>Fare:</b> Sol tuşu basılı tut, imlece doğru koş. Sağ tıkla zıpla.<br><b>Klavye:</b> W A S D veya yön tuşlarıyla koş, boşlukla zıpla, Esc ile duraklat.<br>5 canın var. Mikroba veya karşıdan gelenlere değersen bir can kaybedersin.</p>
 <h2>Diğer bölümler</h2><div class="grid small" id="gut"></div>
 <button id="menu" disabled>Oyunu baştan başlat</button>
 </main>
@@ -50,7 +50,8 @@ const $=i=>document.getElementById(i),canvas=$('canvas'),names=['Ağız','Yutak'
 names.forEach((n,i)=>{const b=document.createElement('button');b.textContent=n;b.disabled=true;b.id='p'+i;b.dataset.s=i;b.setAttribute('aria-pressed','false');b.onclick=()=>go(i);(i<6?$('gut'):$('vessel')).append(b)});
 const mark=i=>document.querySelectorAll('[data-s]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.s===i)));
 function go(i){window.oyunaGit(i);mark(i);canvas.focus({preventScroll:true});$('stage').scrollIntoView({block:'nearest'})}
-$('menu').onclick=()=>{window.oyunMenu();mark(-1);canvas.focus({preventScroll:true})};
+$('menu').onclick=()=>{window.oyunMenu();mark(-1);canvas.focus({preventScroll:true});$('stage').scrollIntoView({block:'nearest'})};
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
 document.querySelectorAll('[data-k]').forEach(b=>{const send=v=>window.oyunTusu?.(b.dataset.k,v);
 b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);send(true)};
 b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>send(false);b.oncontextmenu=e=>e.preventDefault()});

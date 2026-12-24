@@ -1,5 +1,7 @@
 extends CanvasLayer
 ## Mouse-independent HUD for a 1280 × 720 logical canvas.
+signal pause_clicked
+var hearts
 var progress := ProgressBar.new()
 var counter: Label
 var hint: Label
@@ -8,6 +10,7 @@ var meters: Label
 func panel(anchor: Vector2, offset: Vector2, dimensions: Vector2) -> PanelContainer:
 	var p := PanelContainer.new()
 	add_child(p)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.theme = preload("res://bio.tres")
 	var style = p.theme.get_stylebox("panel","PanelContainer").duplicate()
 	style.bg_color = Color("071d36ef")
@@ -53,12 +56,29 @@ func setup(stage: int, name_of_stage: String, img: Texture2D, food: String):
 	meters.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	middle.add_child(progress)
 	progress.show_percentage = false
+	for box in [identity,left,portrait,middle,row,progress]:
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	counter = text(panel(Vector2(1,0),Vector2(-280,20),Vector2(258,82)),"",20,"ffda74")
 	counter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var pause := Button.new()
+	add_child(pause)
+	pause.theme = preload("res://bio.tres")
+	pause.text = "Duraklat"
+	pause.focus_mode = Control.FOCUS_NONE
+	pause.add_theme_font_size_override("font_size",16)
+	pause.position = Vector2(22,112)
+	pause.pressed.connect(pause_clicked.emit)
+	if stage >= 6:
+		hearts = preload("res://run/hearts.gd").new()
+		panel(Vector2(1,0),Vector2(-280,112),Vector2(258,56)).add_child(hearts)
+		hearts.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	hint = text(panel(Vector2(0.5,1),Vector2(-370,-78),Vector2(740,57)),"",18)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
-func refresh(run, energy: int):
+func refresh(run, energy: int, lives := 5):
+	if hearts != null and hearts.lives != lives:
+		hearts.lives = lives
+		hearts.queue_redraw()
 	var exit_open: bool = run.state == run.State.EXIT
 	progress.value = 100.0*run.distance/run.course.finish
 	meters.text = "KAPI AÇIK" if exit_open else "Geçide %d m" % ceil(run.course.finish-run.distance)
@@ -68,14 +88,19 @@ func refresh(run, energy: int):
 		counter.text = "ATP  %d    •    O₂  %d" % [energy,run.oxygen]
 	hint.modulate = Color.WHITE
 	if exit_open:
-		hint.text = "Doğru cevap!   •   W veya ↑ ile yeşil kapıdan geç."
+		hint.text = "Doğru cevap!   •   Yeşil kapıdan koşarak geç."
 		hint.modulate = Color("7bffcb")
 		return
-	hint.text = "WASD / Yön tuşları    Koş      •      Boşluk    Zıpla      •      Esc    Duraklat"
+	hint.text = "Koş    WASD / Sol tuşu basılı tut      •      Zıpla    Boşluk / Sağ tık"
 	if run.course.stage == run.course.LUNG:
 		hint.text = "Mavi O₂ moleküllerini topla. Alveolden kana oksijen geçiyor."
 	elif run.course.stage == run.course.TISSUE:
 		hint.text = "Mor çekirdekli hücrelere O₂ ulaştır. Hücre onunla ATP üretir." if run.oxygen>0 else "Taşıdığın O₂ bitti. Kalbe dönmek için geçide koş."
+	for hazard in run.course.hazards:
+		if hazard.active and hazard.distance>run.distance and hazard.distance<run.distance+11:
+			hint.text = "Karşıdan geliyor!   •   Yana kaç, değersen can kaybedersin"
+			hint.modulate = Color("ff9aa5")
+			return
 	for obstacle in run.course.barriers:
 		var ahead: float = -obstacle.position.z-run.distance
 		if ahead < -0.5 or ahead > 10.0:
@@ -85,10 +110,10 @@ func refresh(run, energy: int):
 			hint.text = "Kapakçık   •   Kalp atışıyla açılınca geç, ardından kapanır"
 			hint.modulate = Color("9dffd9")
 		elif kind == run.course.MOVING:
-			hint.text = "Mikrop yaklaşıyor   •   Genişleyen boşluktan geç" if vessel else "Hareketli duvar   •   Genişleyen boşluktan geç"
+			hint.text = "Mikrop   •   Dokunma! Uzaklaşınca boş taraftan geç" if vessel else "Hareketli duvar   •   Genişleyen boşluktan geç"
 			hint.modulate = Color("c9ff8f") if vessel else Color("ecbdff")
 		elif kind == 0:
-			hint.text = ("Pıhtı" if vessel else "Turuncu engel")+"   •   Koşarken BOŞLUK ile zıpla"
+			hint.text = ("Pıhtı" if vessel else "Turuncu engel")+"   •   Koşarken BOŞLUK / SAĞ TIK ile zıpla"
 			hint.modulate = Color("ffdb75")
 		else:
 			var direction := "sağdan geç  (D / →)" if kind == 1 else "soldan geç  (A / ←)"

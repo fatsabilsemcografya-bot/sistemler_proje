@@ -149,6 +149,10 @@ func play_course(index: int):
 	if in_vessel:
 		verify(run.mascot.cell_parts.size()==2,"Runner should be a red blood cell")
 		await check_valve(run)
+		await check_mouse(run)
+		await check_lives(run)
+		run = game.runner
+		game.lives = 5
 	var jumped := false
 	var lateral := false
 	var previous_wall_x := 0.0
@@ -177,8 +181,26 @@ func play_course(index: int):
 			var to_guard: float = run.course.stops[run.next_stop] - run.distance
 			if to_guard < 2.0 and to_guard>1.5:
 				should_jump = true
+		var wait := false
+		if in_vessel:
+			for germ in run.course.moving_walls:
+				var ahead: float = -germ.position.z-run.distance
+				var shift: float = germ.position.x-run.course.center(-germ.position.z)
+				if ahead>-1.0 and ahead<6.0:
+					target = -3.3 if shift>0 else 3.3
+					wait = ahead>1.2 and ahead<3.2 and absf(shift)<0.75
+			# Pick the free lane closest to the runner while something approaches.
+			var blocked := []
+			for h in run.course.hazards:
+				if h.age>0 and h.distance-run.distance>-1.2 and h.distance-run.distance<8.0:
+					blocked.append(h.LANES[h.lane])
+			if not blocked.is_empty():
+				var here: float = run.player.position.x-run.course.center(run.distance)
+				var options := [-2.6,0.0,2.6].filter(func(v): return blocked.all(func(b): return absf(v-b)>1.5))
+				options.sort_custom(func(a,b): return absf(a-here)<absf(b-here))
+				target = options[0]
 		var x: float = run.player.position.x-run.course.center(run.distance)
-		key("run_up",true)
+		key("run_up",not wait)
 		key("run_jump",should_jump)
 		key("run_right",x<target-0.32)
 		key("run_left",x>target+0.32)
@@ -199,7 +221,85 @@ func play_course(index: int):
 	elif index==run.course.TISSUE:
 		verify(game.oxygen==oxygen_before-run.collected_count and game.oxygen>=0,"Oxygen not delivered")
 		verify(game.energy==energy_before+2*run.collected_count and game.delivered==run.collected_count,"Cells made no ATP")
+	if in_vessel:
+		verify(game.lives>0,"Course is not survivable")
+		print("  lives left ",game.lives)
 	print(expected_route[index],"  distance=",run.distance,"  pickups=",run.collected_count)
+
+func mouse(at: Vector2, button := 0, held := false):
+	var event: InputEventMouse
+	if button == 0:
+		event = InputEventMouseMotion.new()
+	else:
+		event = InputEventMouseButton.new()
+		event.button_index = button
+		event.pressed = held
+	event.position = at
+	event.global_position = at
+	root.push_input(event,true)
+
+func check_mouse(run):
+	mouse(Vector2(850,500))
+	mouse(Vector2(850,500),MOUSE_BUTTON_LEFT,true)
+	await tick(30)
+	verify(run.distance>1.5 and run.player.position.x-run.course.center(run.distance)>0.5,"Mouse does not steer")
+	mouse(Vector2(850,500),MOUSE_BUTTON_RIGHT,true)
+	await tick(6)
+	verify(run.player.position.y>0.3,"Right click does not jump")
+	mouse(Vector2(850,500),MOUSE_BUTTON_RIGHT,false)
+	mouse(Vector2(850,500),MOUSE_BUTTON_LEFT,false)
+	await tick(50)
+	var rest = run.distance
+	await tick(10)
+	verify(is_equal_approx(rest,run.distance),"Released button keeps running")
+	mouse(Vector2(60,130),MOUSE_BUTTON_LEFT,true)
+	mouse(Vector2(60,130),MOUSE_BUTTON_LEFT,false)
+	verify(run.paused and not run.mouse_run,"Pause button")
+	game.toggle_pause()
+
+func crash(run):
+	# Put a real oncoming hazard onto the runner.
+	run.safe_time = 0
+	var h = run.course.hazards[0]
+	h.age = 1.0
+	h.active = true
+	h.distance = run.distance+0.5
+	h.lane = 1
+	run.player.position.x = run.course.center(run.distance)
+	h.position = run.course.point(0,h.RADIUS,h.distance)
+	h.until = -100.0
+	await tick(2)
+
+func check_lives(run):
+	var energy: int = game.energy
+	game.energy += 7
+	for i in 5:
+		game.lives = 5-i
+		await crash(run)
+		verify(run.state==run.State.HURT and game.lives==4-i,"Contact must cost one life")
+		await tick(60)
+		if i<4:
+			verify(run.state==run.State.RUNNING and run.safe_time>0 and is_equal_approx(run.mascot.scale.x,1.0),"No respawn")
+	verify(game.layers.back().name=="Menu" and game.go.text.contains("yeniden dene"),"No game over screen")
+	await check_layout()
+	game.go.pressed.emit()
+	await tick(3)
+	verify(game.runner!=run and game.lives==5 and game.energy==energy and game.runner.distance==0,"Retry is not clean")
+	# Microbes are deadly, clots and plaque are only solid.
+	var c = game.runner.course
+	if not c.moving_walls.is_empty():
+		verify(c.deadly(c.moving_walls[0].position+Vector3(0,-1.5,0.9)),"Microbe is harmless")
+	for b in c.barriers:
+		if b.get_meta("kind")!=c.MOVING:
+			verify(not c.deadly(b.position+Vector3(0,-0.5,0.9)),"Static obstacle kills")
+	for i in range(0,c.hazards.size(),2) if index_pairs(c) else []:
+		for n in 20:
+			c.hazards[i].restart()
+			c.hazards[i+1].restart()
+			verify(c.hazards[i].lane!=c.hazards[i+1].lane,"Pair in one lane")
+
+func index_pairs(c) -> bool:
+	return c.stage > c.LUNG
 
 func check_valve(run):
 	# Sample whole beats far from the runner, then return the clock to its start.
@@ -244,6 +344,7 @@ func solve(index: int):
 		stop()
 		verify(run.distance==before and run.course.door.collision_layer!=0,"Movement bypassed quiz")
 	await check_layout()
+	verify(not game.feedback.text.contains(game.Q[index][5]) and (index==3 or not game.feedback.text.contains(game.Q[index][2])),"Wrong answer revealed the solution")
 	var stack = game.feedback.get_parent()
 	if index == 0:
 		stack.get_child(1)._drop_data(Vector2.ZERO,"Amilaz")

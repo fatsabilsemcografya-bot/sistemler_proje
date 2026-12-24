@@ -5,8 +5,10 @@ signal reached_gate
 signal crossed_gate
 signal collected
 signal pause_requested
+signal hurt
+signal fell
 
-enum State { RUNNING, BLOCKED, QUESTION, EXIT, FINISHED }
+enum State { RUNNING, BLOCKED, QUESTION, EXIT, FINISHED, HURT }
 const SPEED := 7.8
 const JUMP := 8.9
 const GRAVITY := 22.0
@@ -31,6 +33,9 @@ var clock := 0.0
 var jump_buffer := 0.0
 var grace := 0.0
 var jump_lock := true
+var safe_time := 0.0
+var mouse_run := false
+var pointer := Vector2.ZERO
 var sound := AudioStreamPlayer.new()
 var tones := {}
 
@@ -52,8 +57,63 @@ func start(stage: int, food: int, carried_oxygen := 0):
 	mascot.oxygenate(oxygen>0)
 	update_view(1.0)
 
+func _input(event: InputEvent):
+	if event is InputEventMouse:
+		pointer = event.position
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
+		mouse_run = false
+
+func _unhandled_input(event: InputEvent):
+	# Unhandled clicks only, so buttons on top of the game keep working.
+	if event is InputEventMouseButton and event.pressed and not paused:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			mouse_run = true
+		elif event.button_index == MOUSE_BUTTON_RIGHT and state in [State.RUNNING,State.EXIT]:
+			jump_buffer = 0.14
+
+func _notification(what: int):
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		mouse_run = false
+
+func mouse_axis() -> Vector2:
+	# Run towards the point under the cursor, measured at the runner's depth.
+	var view := get_viewport().get_visible_rect().size
+	var depth := 5.5
+	var x := (pointer.x/view.x*2-1)*depth*tan(deg_to_rad(camera.fov/2))*view.x/view.y
+	var target := camera.position+camera.basis*Vector3(x,0,-depth)
+	var gap := target.x-player.position.x
+	return Vector2(0.0 if absf(gap)<0.12 else clampf(gap*1.6,-1,1),-1)
+
+func check_danger(dt: float):
+	safe_time = maxf(0,safe_time-dt)
+	mascot.visible = safe_time==0 or fmod(safe_time,0.24)<0.15
+	if state != State.RUNNING or safe_time > 0 or not course.deadly(player.position):
+		return
+	state = State.HURT
+	player.velocity = Vector3.ZERO
+	jump_buffer = 0
+	chirp(420,90,0.5)
+	sparkle(player.position+Vector3.UP)
+	hurt.emit()
+	var fall := create_tween().set_trans(Tween.TRANS_QUAD)
+	fall.tween_property(mascot,"rotation:x",-PI/2,0.35)
+	fall.tween_property(mascot,"scale",Vector3.ONE*0.05,0.4)
+	fall.tween_callback(fell.emit)
+
+func respawn():
+	distance = course.respawn_point(distance)
+	player.position = course.point(0,0.02,distance)
+	player.velocity = Vector3.ZERO
+	mascot.rotation = Vector3.ZERO
+	mascot.scale = Vector3.ONE
+	for hazard in course.hazards:
+		hazard.restart()
+	safe_time = 2.0
+	state = State.RUNNING
+	update_view(1.0)
+
 func _physics_process(dt: float):
-	if state in [State.QUESTION,State.FINISHED,State.BLOCKED]:
+	if state in [State.QUESTION,State.FINISHED,State.BLOCKED,State.HURT]:
 		return
 	if Input.is_action_just_pressed("run_pause"):
 		pause_requested.emit()
@@ -63,6 +123,8 @@ func _physics_process(dt: float):
 	clock += dt
 	# Holding forward continues through the gate. Ignore Space used on a menu.
 	var axis := Input.get_vector("run_left","run_right","run_up","run_down")
+	if mouse_run and axis == Vector2.ZERO:
+		axis = mouse_axis()
 	if not Input.is_action_pressed("run_jump"):
 		jump_lock = false
 	course.move_walls(clock,distance)
@@ -70,6 +132,11 @@ func _physics_process(dt: float):
 	mascot.animate(dt,player.velocity,player.is_on_floor())
 	update_view(dt)
 	update_pickups()
+	for hazard in course.hazards:
+		hazard.advance(dt,distance)
+	check_danger(dt)
+	if state == State.HURT:
+		return
 	if state == State.RUNNING and next_stop < course.stops.size() and distance >= course.stops[next_stop]:
 		# A distance crossing catches every lane, including jumps and fast runs.
 		state = State.BLOCKED

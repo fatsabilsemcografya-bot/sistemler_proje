@@ -44,6 +44,9 @@ const LUNGS = 10
 const RUN_STAGES = 10
 const RED_CELL = 15
 const MIN_OXYGEN = 3
+const LIVES := 5
+var lives := LIVES
+var course_start := {}
 var oxygen := 0
 var delivered := 0
 var runner
@@ -61,6 +64,8 @@ var roster_buttons := {}
 
 
 func _ready():
+	# Browsers offer no system fonts, so ship arrows and similar symbols (DejaVu Sans subset).
+	ThemeDB.fallback_font.fallbacks = [preload("res://symbols.ttf")]
 	add_child(backdrop)
 	for i in 3:
 		var p = Parallax2D.new()
@@ -225,6 +230,7 @@ func start():
 	cleared_guards = 0
 	oxygen = 0
 	delivered = 0
+	lives = LIVES
 	science = preload("res://run/science.gd").new()
 	var box = screen("Map")
 	label(box,"Koşucunu seç",34)
@@ -265,7 +271,7 @@ func start():
 		b.tooltip_text = FOOD[i]
 		roster_buttons[i] = b
 	pick_runner(deck.front())
-	label(box,"WASD veya yön tuşlarıyla koş. Boşluk ile zıpla. Her kapıyı doğru yanıtla aç.",19)
+	label(box,"Klavye: WASD ve Boşluk    •    Fare: Sol tuşu basılı tutup koş, sağ tıkla zıpla",19)
 	go = button(box,"Ağız parkuruna başla",begin_course)
 	var row_bottom = put(box,HBoxContainer.new())
 	row_bottom.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -291,6 +297,7 @@ func pick_runner(food: int):
 
 func begin_course():
 	clear()
+	course_start = {energy=energy,oxygen=oxygen,delivered=delivered,total_collected=total_collected}
 	backdrop.hide()
 	runner = put(self,RUN_SCENE.instantiate())
 	runner.start(stage,chosen if stage<FIRST_OTHER_SYSTEM else RED_CELL,oxygen)
@@ -299,7 +306,32 @@ func begin_course():
 	runner.crossed_gate.connect(finish_course)
 	runner.collected.connect(collect)
 	runner.pause_requested.connect(toggle_pause)
+	runner.hurt.connect(lose_life)
+	runner.fell.connect(after_fall)
 	show_dashboard()
+
+func lose_life():
+	lives -= 1
+	dashboard.refresh(runner,energy,lives)
+
+func after_fall():
+	if lives > 0:
+		runner.respawn()
+		return
+	clear()
+	var box = screen("Menu")
+	label(box,"Canların bitti",40)
+	label(box,"Alyuvar "+Q[stage][0]+" parkurunda kaldı.",22)
+	label(box,"Karşıdan gelenlerden yana kaç. Mikrop uzaklaşınca boş taraftan geç.",18)
+	go = button(box,"Parkuru 5 canla yeniden dene",retry_course)
+	button(box,"Turu bitir ve menüye dön",abandon,"Coral")
+
+func retry_course():
+	remove_course()
+	for key in course_start:
+		set(key,course_start[key])
+	lives = LIVES
+	begin_course()
 
 func meet_guard():
 	clear()
@@ -338,7 +370,8 @@ func show_dashboard():
 		dashboard.setup(stage,Q[stage][0],icon(chosen),FOOD[chosen])
 	else:
 		dashboard.setup(stage,Q[stage][0],cell_icon(),"Alyuvar")
-	dashboard.refresh(runner,energy)
+	dashboard.pause_clicked.connect(toggle_pause)
+	dashboard.refresh(runner,energy,lives)
 
 func cell_icon() -> Texture2D:
 	var disc := GradientTexture2D.new()
@@ -372,12 +405,13 @@ func toggle_pause():
 		clear()
 		var box = screen("Menu")
 		label(box,"Mola  •  "+Q[stage][0],32)
-		label(box,"Koş    WASD / Yön tuşları      •      Zıpla    Boşluk")
+		label(box,"Klavye:  WASD / Yön tuşları ile koş, Boşluk ile zıpla")
+		label(box,"Fare:  Sol tuşu basılı tutup imlece doğru koş, sağ tıkla zıpla")
 		if stage < FIRST_OTHER_SYSTEM:
 			label(box,"Turuncu engelden atla. Mavi duvarı dolaş. Mor duvarın hareketini izle.",18)
 			label(box,"Bir fen nöbetçisi yolunu keserse sorusunu yanıtla.",18)
 		else:
-			label(box,"Pıhtıdan atla. Kolesterol plağını dolaş. Mikroptan kaç.",18)
+			label(box,"Pıhtıdan atla. Kolesterol plağını dolaş. Mikroba ve karşıdan gelenlere değme.",18)
 			label(box,"Kapakçık kalp atışıyla açılınca geç.",18)
 		button(box,"Devam et   (Esc)",toggle_pause)
 		button(box,"Turu bitir ve menüye dön",abandon,"Coral")
@@ -421,7 +455,8 @@ func route():
 		l.modulate = Color("64ffcc") if i == system_id() else (Color.WHITE if i < system_id() else Color("a4b9ca"))
 	if stage < RUN_STAGES:
 		label(box,"Besinin sindirildi. Şimdi bir alyuvarsın!   Akciğerde O₂ topla, vücut hücrelerine ulaştır.",20).modulate = Color("ffda74")
-		label(box,"Pıhtıdan atla   •   Kolesterol plağını dolaş   •   Mikroptan kaç   •   Kapakçık açılınca geç",18)
+		label(box,"Pıhtıdan atla   •   Kolesterol plağını dolaş   •   Kapakçık açılınca geç",18)
+		label(box,"5 canın var! Mikroba veya karşıdan gelen pıhtı ve virüse değersen bir can kaybedersin.",18).modulate = Color("ff9aa5")
 		go = button(box,Q[stage][0]+" parkuruna başla",begin_course)
 	else:
 		go = button(box,Q[stage][0]+" geçidine gir",quiz)
@@ -435,7 +470,7 @@ func silhouette(box):
 
 func _process(dt):
 	if runner != null and not runner.paused and runner.state in [runner.State.RUNNING,runner.State.EXIT]:
-		dashboard.refresh(runner,energy)
+		dashboard.refresh(runner,energy,lives)
 	if active:
 		reserve = maxf(0,reserve-dt)
 		stats.text = "ATP %d     Kalkan %d     Rezerv %d sn     Kombo ×%d" % [energy,shield,ceil(reserve),combo]
@@ -559,7 +594,7 @@ func answer(value):
 	var q = Q[stage]
 	if value != q[2]:
 		record_mistake()
-		feedback.text = "İpucu mikroskobu  •  "+q[5]+" Tekrar dene."
+		feedback.text = "Yanlış cevap. Bir daha düşün ve tekrar dene."
 		feedback.modulate = Color("ffd166")
 		return
 	reward_correct()
