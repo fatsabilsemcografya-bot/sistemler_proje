@@ -4,7 +4,7 @@ var game
 var failures := 0
 var seen := {}
 var hosts := [0,0,0]
-var expected_route := ["Ağız","Yutak","Yemek borusu","Mide","İnce bağırsak","Kalın bağırsak"]
+var expected_route := ["Ağız","Yutak","Yemek borusu","Mide","İnce bağırsak","Kalın bağırsak","Sağ kalp","Akciğer kılcalları","Sol kalp ve aort","Vücut kılcalları"]
 
 func _initialize():
 	call_deferred("run")
@@ -31,7 +31,7 @@ func key(action: String, held: bool):
 		Input.action_release(action)
 
 func stop():
-	for action in ["run_left","run_right","run_up","run_down","run_jump"]:
+	for action in ["run_left","run_right","run_up","run_down","run_jump","run_leap","run_fire"]:
 		key(action,false)
 
 func tick(n: int):
@@ -122,11 +122,11 @@ func solve_encounter(run):
 
 func play_course(index: int):
 	var run = game.runner
-	var track = run.course.TRACKS[index]
-	verify(run.course.finish==98+14*index,"Course length")
+	var track = run.course.track
+	verify(run.course.finish==(98+14*index if index<6 else [112,112,126,126][index-6]),"Course length")
 	for j in range(1,track.size()):
 		verify(track[j][0]-track[j-1][0]>=12,"Obstacles too close")
-	verify(run.course.stops.size()==(1 if index<3 else 2),"Missing stops")
+	verify(run.course.stops.size()==[1,1,1,2,2,2,0,0,0,0][index],"Missing stops")
 	verify(game.Q[index][0] == expected_route[index],"Wrong stop")
 	verify(run.course.door.collision_layer != 0,"Gate initially open")
 	verify(game.chosen == 11 and run.mascot.torso.get_child_count()>0,"Lost runner")
@@ -143,14 +143,33 @@ func play_course(index: int):
 		await tick(8)
 		verify(is_equal_approx(before,run.distance),"Pause failed")
 		game.toggle_pause()
+	var in_vessel: bool = index>=run.course.FIRST_VESSEL
+	var energy_before: int = game.energy
+	var oxygen_before: int = game.oxygen
+	if in_vessel:
+		verify(run.mascot.cell_parts.size()==2,"Runner should be a red blood cell")
+		await check_valve(run)
+		await check_mouse(run)
+		await check_lives(run)
+		run = game.runner
+		track = run.course.track
+		game.lives = 5
+	if in_vessel:
+		verify(run.team.foods==game.squad,"Survivors should follow into the bloodstream in the chosen order")
+	else:
+		verify(run.team.foods==[2,7,9,12,0],"The chosen friends should follow in order")
 	var jumped := false
 	var lateral := false
 	var previous_wall_x := 0.0
-	if index>0:
+	if not run.course.moving_walls.is_empty():
 		var wall = run.course.moving_walls[0]
 		previous_wall_x = wall.position.x
-		await tick(18)
-		verify(absf(previous_wall_x-wall.position.x)>0.001,"Wall not moving")
+		# Watch every frame, two samples alone may straddle a turning point.
+		var moved := 0.0
+		for i in 18:
+			await tick(1)
+			moved = maxf(moved,absf(previous_wall_x-wall.position.x))
+		verify(moved>0.01,"Wall not moving")
 	for frame in 3100:
 		if run.state == run.State.BLOCKED:
 			stop()
@@ -164,16 +183,29 @@ func play_course(index: int):
 			var ahead: float = obstacle[0]-run.distance
 			if ahead < -1.1:
 				continue
-			target = 3.20 if obstacle[1]==run.course.MOVING else obstacle[1]*2.79
+			target = 3.20 if obstacle[1]==run.course.MOVING else (0.0 if obstacle[1]==run.course.VALVE else obstacle[1]*2.79)
 			should_jump = obstacle[1]==0 and ahead>0 and ahead<2.9 and run.player.is_on_floor()
 			break
 		if run.next_stop < run.course.stops.size():
 			var to_guard: float = run.course.stops[run.next_stop] - run.distance
 			if to_guard < 2.0 and to_guard>1.5:
 				should_jump = true
+		var wait := false
+		if in_vessel:
+			for germ in run.course.moving_walls:
+				var ahead: float = -germ.position.z-run.distance
+				var shift: float = germ.position.x-run.course.center(-germ.position.z)
+				if ahead>-1.0 and ahead<6.0:
+					target = -3.3 if shift>0 else 3.3
+					wait = ahead>1.2 and ahead<3.2 and absf(shift)<0.75
+			# Shoot what is in reach and dodge what gets too close.
+			key("run_fire",run.course.microbes().any(func(m): return -m.position.z-run.distance<16.0 and -m.position.z>run.distance))
+			for h in run.course.hazards:
+				if h.active and h.distance-run.distance>-1.0 and h.distance-run.distance<4.0:
+					target = 2.6 if h.position.x<run.course.center(h.distance) else -2.6
 		var x: float = run.player.position.x-run.course.center(run.distance)
-		key("run_up",true)
-		key("run_jump",should_jump)
+		key("run_up",not wait)
+		key("run_leap" if in_vessel else "run_jump",should_jump)
 		key("run_right",x<target-0.32)
 		key("run_left",x>target+0.32)
 		await physics_frame
@@ -181,10 +213,253 @@ func play_course(index: int):
 		lateral = lateral or absf(x)>1.75
 	stop()
 	verify(run.next_stop==run.course.stops.size(),"Skipped guard")
+	if run.team != null:
+		for friend in run.team.members:
+			var behind: float = run.distance+friend.position.z
+			verify(run.team.visible and behind>1.0 and behind<3.6 and absf(friend.position.x-run.course.center(-friend.position.z))<4.3,"Friend lost the runner")
 	verify(jumped and lateral,"Need to jump and strafe")
 	verify(game.active and run.state==run.State.QUESTION,"Missed question at "+str(run.player.position))
 	verify(run.collected_count>0,"ATP not collected")
+	for v in run.course.valves:
+		verify(v.passed and v.open==0.0,"Valve should seal behind the runner")
+	for clot in run.course.clots:
+		verify(is_equal_approx(clot.position.y,clot.get_meta("height")*0.5),"Clot never rose")
+	if index==run.course.LUNG:
+		verify(game.oxygen==run.collected_count and game.energy==energy_before,"Lungs should load oxygen only")
+	elif index==run.course.TISSUE:
+		verify(game.oxygen==oxygen_before-run.collected_count and game.oxygen>=0,"Oxygen not delivered")
+		verify(game.energy==energy_before+2*run.collected_count and game.delivered==run.collected_count,"Cells made no ATP")
+	if in_vessel:
+		verify(game.lives>0,"Course is not survivable")
+		print("  lives left ",game.lives,"  friends ",game.squad.size())
 	print(expected_route[index],"  distance=",run.distance,"  pickups=",run.collected_count)
+
+func mouse(at: Vector2, button := 0, held := false):
+	var event: InputEventMouse
+	if button == 0:
+		event = InputEventMouseMotion.new()
+	else:
+		event = InputEventMouseButton.new()
+		event.button_index = button
+		event.pressed = held
+	event.position = at
+	event.global_position = at
+	root.push_input(event,true)
+
+func click(at: Vector2):
+	mouse(at,MOUSE_BUTTON_LEFT,true)
+	mouse(at,MOUSE_BUTTON_LEFT,false)
+
+func check_mouse(run):
+	click(Vector2(850,400))
+	await tick(30)
+	verify(run.distance>1.5 and run.player.position.x-run.course.center(run.distance)>0.5,"Mouse does not steer")
+	verify(run.player.position.y<0.1,"First click should only start running")
+	click(Vector2(850,400))
+	await tick(6)
+	verify(run.player.position.y>0.3,"Click does not jump")
+	mouse(Vector2(850,700))
+	await tick(55)
+	var rest = run.distance
+	click(Vector2(850,700))
+	await tick(6)
+	verify(is_equal_approx(rest,run.distance) and run.player.position.y<0.1,"Low cursor does not stop")
+	key("run_down",true)
+	await tick(2)
+	stop()
+	verify(not run.mouse_run,"Keyboard should take over")
+	mouse(Vector2(60,130),MOUSE_BUTTON_LEFT,true)
+	mouse(Vector2(60,130),MOUSE_BUTTON_LEFT,false)
+	verify(run.paused and not run.mouse_run,"Pause button")
+	game.toggle_pause()
+
+func crash(run):
+	# Put a real oncoming hazard onto the runner.
+	run.safe_time = 0
+	var h = run.course.hazards[0]
+	run.player.position.x = run.course.center(run.distance)
+	h.launch(run.distance+0.5,1)
+	h.sway = 0
+	h.place()
+	await tick(2)
+
+func check_lives(run):
+	if run.course.stage==6:
+		verify(game.squad==[12,0,7,2,9] and game.ordered,"Chosen order was not applied")
+	var energy: int = game.energy
+	game.energy += 7
+	var friends: int = game.squad.size()
+	if friends>0:
+		var next: Array = game.squad.slice(1)
+		var germ = run.course.hazards[0]
+		await crash(run)
+		verify(game.squad==next and run.team.foods==next,"Friends must go in the chosen order")
+		verify(run.state==run.State.RUNNING and game.lives==5 and run.team.members.size()==friends-1 and game.squad.size()==friends-1,"A friend must take the hit")
+		verify(run.rescuing and Engine.time_scale<0.5 and germ.visible,"The leap should play in slow motion")
+		await tick(110)
+		verify(not run.rescuing and Engine.time_scale==1.0 and not germ.visible,"Normal speed should return without the microbe")
+		# Leave exactly one, so the switch to losing lives is covered.
+		while run.team.members.size()>1:
+			var hero: Dictionary = run.team.volunteer()
+			hero.friend.queue_free()
+			game.squad.erase(hero.food)
+		await crash(run)
+		verify(game.lives==5 and run.team.members.is_empty() and game.squad.is_empty(),"The last friend must also protect")
+		await tick(110)
+	for i in 5:
+		game.lives = 5-i
+		await crash(run)
+		verify(run.state==run.State.HURT and game.lives==4-i,"Contact must cost one life")
+		await tick(60)
+		if i<4:
+			verify(run.state==run.State.RUNNING and run.safe_time>0 and is_equal_approx(run.mascot.scale.x,1.0),"No respawn")
+	verify(game.layers.back().name=="Menu" and game.go.text.contains("yeniden dene"),"No game over screen")
+	await check_layout()
+	game.go.pressed.emit()
+	await tick(3)
+	verify(game.runner!=run and game.lives==5 and game.energy==energy and game.squad.size()==friends and game.runner.distance==0,"Retry is not clean")
+	# Microbes are deadly, clots and plaque are only solid.
+	var c = game.runner.course
+	if not c.moving_walls.is_empty():
+		verify(c.deadly(c.moving_walls[0].position+Vector3(0,-1.5,0.9)),"Microbe is harmless")
+	for b in c.barriers:
+		if b.get_meta("kind")!=c.MOVING:
+			verify(not c.deadly(b.position+Vector3(0,-0.5,0.9)),"Static obstacle kills")
+	await check_shots(game.runner)
+
+func check_shots(run):
+	var c = run.course
+	# Space shoots without jumping. E jumps.
+	c.calm(500.0)
+	c.last_lane = 0
+	var h = c.hazards[0]
+	h.launch(9.0,1)
+	h.sway = 0
+	var before: int = game.zapped
+	key("run_fire",true)
+	await tick(3)
+	verify(run.shots.size()==1+run.team.members.size() and run.player.position.y<0.1,"Space should shoot, not jump")
+	key("run_fire",false)
+	await tick(30)
+	verify(not h.active and game.zapped==before+1,"One shot must stop a walking microbe")
+	key("run_leap",true)
+	await tick(5)
+	key("run_leap",false)
+	verify(run.player.position.y>0.3,"E should jump")
+	# Friends copy the jump shortly after, then land with the runner.
+	var peak := 0.0
+	for i in 20:
+		await tick(1)
+		peak = maxf(peak,run.team.members[0].position.y)
+	verify(peak>1.0,"Friends should jump along")
+	await tick(60)
+	# The large microbe also falls to one shot and stops blocking the road.
+	if not c.moving_walls.is_empty():
+		var germ = c.moving_walls[0]
+		var shot = preload("res://run/shot.gd").new()
+		run.add_child(shot)
+		shot.build(c,-germ.position.z-3.0,germ.position.x-c.center(-germ.position.z),1.0)
+		run.shots.append(shot)
+		var count: int = c.moving_walls.size()
+		await tick(20)
+		verify(c.moving_walls.size()==count-1 and not is_instance_valid(germ) and game.zapped==before+2,"One shot must stop a large microbe")
+	for spec in c.track:
+		if spec[1] in [-1,1]:
+			verify(c.stops_shot(0.0,spec[0]) and not c.stops_shot(spec[1]*2.79,spec[0]),"Plaque should stop shots only on its side")
+	# Arrivals start far away on the ground.
+	c.calm(-5.0)
+	c.move_hazards(0.02,0.0)
+	var newcomer = c.hazards.filter(func(m): return m.active)
+	verify(newcomer.size()==1 and newcomer[0].distance>30.0 and newcomer[0].position.y<2.2,"Microbes must walk in from the far end")
+	c.calm(run.distance)
+
+func check_order():
+	game.go.pressed.emit()
+	verify(game.runner==null and game.go.disabled and game.friend_buttons.size()==5,"Order must be asked before circulation")
+	await check_layout()
+	for i in [3,0,4]:
+		game.friend_buttons[i].pressed.emit()
+	game.toggle_order(0)
+	game.confirm_order()
+	verify(game.runner==null and game.go.disabled,"Started with an incomplete order")
+	for i in [1,0,2]:
+		game.toggle_order(i)
+	await check_layout()
+	var expected := [12,0,7,2,9]
+	verify(game.order.map(func(i): return game.squad[i])==expected and not game.go.disabled,"Wrong order")
+
+func check_friends():
+	game.go.pressed.emit()
+	verify(game.friend_buttons.size()==15 and not game.go.disabled,"Every food should be offered, also for running alone")
+	await check_layout()
+	# The same food can join many times.
+	for i in 16:
+		game.friend_buttons[1].pressed.emit()
+	verify(game.friends.size()==5 and game.friends.count(1)==5,"One food should fill the team")
+	await check_layout()
+	# The longest names must also fit on the order screen.
+	var stage: int = game.stage
+	game.stage = 6
+	game.choose_order()
+	game.auto_order()
+	await check_layout()
+	verify(game.friend_buttons.size()==5 and not game.go.disabled,"A full team should be orderable")
+	game.stage = stage
+	game.squad = null
+	game.choose_friends()
+	game.tube.get_child(3).pressed.emit()
+	verify(game.friends.size()==4,"Clicking a picture should remove one friend")
+	game.auto_friends()
+	verify(range(3).all(func(g): return game.friends.any(func(f): return f/5==g)),"Automatic choice should cover every group")
+	game.clear_friends()
+	game.ready_squad()
+	verify(game.squad==[],"Running alone should be possible")
+	game.squad = null
+	for food in [2,7,9,12,0]:
+		game.friend_buttons[food].pressed.emit()
+
+func check_variety():
+	var layouts := {}
+	for i in 12:
+		var c = preload("res://run/course.gd").new()
+		root.add_child(c)
+		c.build(6+i%4)
+		layouts[str(c.track)] = true
+		for j in range(1,c.track.size()):
+			verify(c.track[j][0]-c.track[j-1][0]>=12,"Shuffled obstacles too close")
+			verify(c.track[j][1]<2 or c.track[j][1]!=c.track[j-1][1],"Unfair pair")
+		c.free()
+	verify(layouts.size()>8,"Courses repeat themselves")
+
+func check_valve(run):
+	# Sample whole beats far from the runner, then return the clock to its start.
+	for v in run.course.valves:
+		var low := 1.0
+		var high := 0.0
+		for i in 60:
+			run.course.move_walls(i*0.05,0.0)
+			low = minf(low,v.open)
+			high = maxf(high,v.open)
+		verify(low==0.0 and high==1.0,"Valve must fully open and close")
+		# A runner between the leaflets keeps them open.
+		v.open = 1.0
+		for i in 60:
+			run.course.move_walls(i*0.05,v.d)
+			verify(v.open==1.0,"Valve closed on the runner")
+		v.open = 0.0
+	for v in run.course.valves:
+		v.passed = false
+	if run.course.stage==run.course.TISSUE:
+		# An empty cell must not deliver.
+		var cargo = run.oxygen
+		var token = run.course.pickups[0]
+		var home = token.position
+		run.oxygen = 0
+		token.position = run.player.position+Vector3.UP*0.85
+		run.update_pickups()
+		verify(token.visible and run.collected_count==0,"Delivered without oxygen")
+		token.position = home
+		run.oxygen = cargo
 
 func solve(index: int):
 	game.answer("x")
@@ -199,6 +474,7 @@ func solve(index: int):
 		stop()
 		verify(run.distance==before and run.course.door.collision_layer!=0,"Movement bypassed quiz")
 	await check_layout()
+	verify(not game.feedback.text.contains(game.Q[index][5]) and (index==3 or not game.feedback.text.contains(game.Q[index][2])),"Wrong answer revealed the solution")
 	var stack = game.feedback.get_parent()
 	if index == 0:
 		stack.get_child(1)._drop_data(Vector2.ZERO,"Amilaz")
@@ -212,7 +488,7 @@ func solve(index: int):
 	verify(not game.active and game.solved and game.go.visible,"Correct answer ignored")
 	await check_layout()
 	game.go.pressed.emit()
-	if index<6:
+	if index<10:
 		verify(game.stage==index and game.runner.course.door.collision_layer==0,"Must exit through open gate")
 		key("run_up",true)
 		for frame in 65:
@@ -224,6 +500,7 @@ func solve(index: int):
 
 func run():
 	await check_bank()
+	check_variety()
 	game = load("res://Main.tscn").instantiate()
 	root.add_child(game)
 	await check_layout()
@@ -248,22 +525,33 @@ func run():
 		verify(game.chosen==i and game.preview.get_child_count()==1,"Model selection failed")
 	game.pick_runner(11)
 	await check_layout()
+	await check_friends()
 	game.go.pressed.emit()
 	for i in game.Q.size():
-		if i < 6:
+		if i == 6:
+			verify(game.runner==null and game.layers.back().name=="Map","Circulation needs an introduction")
+			await check_layout()
+			game.quiz()
+			verify(not game.active,"Quiz opened before the run")
+			await check_order()
+			game.go.pressed.emit()
+		if i < 10:
 			await play_course(i)
 			if not game.active:
 				quit(1)
 				return
-		elif i<10:
+		elif i<13:
 			await check_layout()
 			game.quiz()
 		verify(game.stage==i,"Wrong index")
 		await solve(i)
 	await check_layout()
-	verify(game.layers.back().name=="Report" and game.mistakes==20 and game.cleared_guards==9 and hosts==[3,3,3],"Incorrect report")
+	verify(game.layers.back().name=="Report" and game.mistakes==23 and game.cleared_guards==9 and hosts==[3,3,3],"Incorrect report")
 	game.menu()
 	game.quick_start()
+	verify(game.friends.is_empty() and game.squad==null,"Old friends kept")
+	game.go.pressed.emit()
+	game.auto_friends()
 	game.go.pressed.emit()
 	await tick(4)
 	verify(game.cleared_guards==0 and game.mistakes==0,"Stale challenges")

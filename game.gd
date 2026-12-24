@@ -12,7 +12,10 @@ const Q = [
  ["Mide","Pepsinin iyi çalıştığı asidik ortamı ayarla.","2","","","Pepsin pH 2 civarında proteinleri daha küçük peptitlere ayırır."],
  ["İnce bağırsak","Safranın küçük damlalara ayırdığı yağı hangi enzim sindirir?","Lipaz","Amilaz","Pepsin","Safra enzim değildir. Lipaz yağları parçalar, villuslar emilim alanını artırır."],
  ["Kalın bağırsak","Kalan su ve minerallerin emildiği son bağırsak durağını işaretle.","Kalın bağırsak","Mide","Yemek borusu","Suyun çoğu ince bağırsakta emilir. Kalın bağırsak kalan suyun bir kısmını alır."],
- ["Kalp","Kalpten dokulara giden kan hangi damarla yola çıkar?","Atardamar","Toplardamar","Lenf damarı","Kalp kanı pompalar. Kılcallarda madde alışverişi olur, toplardamarlar kanı geri getirir."],
+ ["Sağ kalp","Sağ karıncık, oksijence fakir kanı hangi organa pompalar?","Akciğer","Beyin","Mide","Kan sağ kulakçıktan sağ karıncığa geçer. Akciğer atardamarı onu akciğerlere taşır. Kapakçıklar geri akışı önler."],
+ ["Akciğer kılcalları","Oksijen alan kan kalbin hangi odacığına döner?","Sol kulakçık","Sağ kulakçık","Sağ karıncık","Akciğer toplardamarları oksijence zengin kanı sol kulakçığa getirir. Küçük dolaşım burada tamamlanır."],
+ ["Sol kalp ve aort","Kalpten dokulara giden kan hangi damarla yola çıkar?","Atardamar","Toplardamar","Lenf damarı","Kalp kanı pompalar. Kılcallarda madde alışverişi olur, toplardamarlar kanı geri getirir."],
+ ["Vücut kılcalları","Dokulardan dönen kan kalbin hangi odacığına gelir?","Sağ kulakçık","Sol kulakçık","Sol karıncık","Toplardamarlar kanı sağ kulakçığa getirir. Büyük dolaşım burada tamamlanır ve tur yeniden başlar."],
  ["Akciğer","Alveollerden kana geçen hangi gaz oksijenli solunumda kullanılır?","Oksijen","Karbondioksit","Azot","Hücreler oksijenle besinlerden ATP üretir. CO₂ kanla akciğerlere döner."],
  ["Böbrek","Sağlıklı bir nefronda süzüldükten sonra normalde tümü geri emilen madde nedir?","Glikoz","Üre","Kreatinin","Glikoz kana döner. Üre gibi atıkların önemli bir bölümü idrarla uzaklaşır."],
  ["Bağışıklık","Kanda dolaşarak mikroplara karşı savunmaya katılan hücre hangisi?","Akyuvar","Alyuvar","Kas hücresi","Akyuvarlar savunmada görev alır. Alyuvarlar oksijen taşır."],
@@ -36,7 +39,27 @@ var layers = []
 const RUN_SCENE = preload("res://run/Run.tscn")
 const FIRST_OTHER_SYSTEM = 6
 const STOMACH = 3
-const LUNGS = 7
+const LUNGS = 10
+# Digestion and circulation are both played as running courses.
+const RUN_STAGES = 10
+const RED_CELL = 15
+const MIN_OXYGEN = 3
+const LIVES := 5
+var lives := LIVES
+var course_start := {}
+var oxygen := 0
+var delivered := 0
+var zapped := 0
+# Foods still following the runner. Null until the first course of a tour starts.
+var squad = null
+const SQUAD_SIZE := 5
+var team_chosen := false
+# Foods picked by the player. Their order is asked again before circulation starts.
+var friends := []
+var friend_buttons := {}
+# Squad positions in the order they will protect the runner. The first one goes first.
+var order := []
+var ordered := false
 var runner
 var dashboard
 var chosen := -1
@@ -52,6 +75,8 @@ var roster_buttons := {}
 
 
 func _ready():
+	# Browsers offer no system fonts, so ship arrows and similar symbols (DejaVu Sans subset).
+	ThemeDB.fallback_font.fallbacks = [preload("res://symbols.ttf")]
 	add_child(backdrop)
 	for i in 3:
 		var p = Parallax2D.new()
@@ -137,7 +162,7 @@ func menu():
 	var box = screen("Menu")
 	label(box,"İnsan Vücudu Macerası",42)
 	picture(box,preload("res://cover.png"),360)
-	label(box,"6 parkur  •  9 sürpriz soru  •  11 biyo-geçit")
+	label(box,"10 parkur  •  9 sürpriz soru  •  14 biyo-geçit")
 	button(box,"Hızlı başla   •   Koşucunu seç",quick_start)
 	button(box,"Kendi takımımı kur",lab,"Gold")
 
@@ -214,6 +239,14 @@ func start():
 	mistakes = 0
 	total_collected = 0
 	cleared_guards = 0
+	oxygen = 0
+	delivered = 0
+	zapped = 0
+	squad = null
+	friends = []
+	team_chosen = false
+	ordered = false
+	lives = LIVES
 	science = preload("res://run/science.gd").new()
 	var box = screen("Map")
 	label(box,"Koşucunu seç",34)
@@ -254,8 +287,8 @@ func start():
 		b.tooltip_text = FOOD[i]
 		roster_buttons[i] = b
 	pick_runner(deck.front())
-	label(box,"WASD veya yön tuşlarıyla koş. Boşluk ile zıpla. Her kapıyı doğru yanıtla aç.",19)
-	go = button(box,"Ağız parkuruna başla",begin_course)
+	label(box,"Klavye: WASD ve Boşluk    •    Fare: İlk tıkla koş, sonra tıkla zıpla    •    Takımın arkandan gelir",19)
+	go = button(box,"Takım arkadaşlarını seç   →",choose_friends)
 	var row_bottom = put(box,HBoxContainer.new())
 	row_bottom.alignment = BoxContainer.ALIGNMENT_CENTER
 	button(row_bottom,"Takımı değiştir",lab,"Gold")
@@ -278,17 +311,203 @@ func pick_runner(food: int):
 	spin.tween_property(model,"rotation:y",0.34,1.4)
 	spin.tween_property(model,"rotation:y",-0.34,1.4)
 
+func choose_friends():
+	clear()
+	team_chosen = true
+	var box = screen("Map")
+	label(box,"Takım arkadaşlarını seç",34)
+	label(box,"Koşucun "+FOOD[chosen]+". Arkandan gelecek 5 arkadaşı seç, aynı besini birden çok ekleyebilirsin.",19)
+	var grid = put(box,GridContainer.new())
+	grid.columns = 5
+	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	friend_buttons.clear()
+	for i in 15:
+		var b = button(grid,FOOD[i],add_friend.bind(i),TINT[i/5])
+		b.icon = icon(i)
+		b.add_theme_constant_override("icon_max_width",42)
+		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.custom_minimum_size = Vector2(200,76)
+		friend_buttons[i] = b
+	stats = label(box,"",19)
+	tube = put(put(box,PanelContainer.new()),HBoxContainer.new())
+	tube.alignment = BoxContainer.ALIGNMENT_CENTER
+	tube.custom_minimum_size.y = 50
+	var row = put(box,HBoxContainer.new())
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	button(row,"Benim için seç",auto_friends,"Gold")
+	button(row,"Temizle",clear_friends,"Coral")
+	go = button(row,"",choose_order if stage >= FIRST_OTHER_SYSTEM else begin_course)
+	refresh_friends()
+
+func ready_squad():
+	if squad == null:
+		if not team_chosen:
+			friends = pick_squad()
+		squad = friends.duplicate()
+
+func choose_order():
+	ready_squad()
+	if squad.size() < 2:
+		# Nothing to put in order.
+		ordered = true
+		begin_course()
+		return
+	clear()
+	order = []
+	var box = screen("Map")
+	label(box,"Seni kim, hangi sırayla korusun?",34)
+	label(box,"Mikrop sana çarpacakken bu sıradaki arkadaşın kendini feda eder. Önce 1. olacak arkadaşına tıkla.",19)
+	var row = put(box,HBoxContainer.new())
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	friend_buttons.clear()
+	for i in squad.size():
+		var b = button(row,"",toggle_order.bind(i),TINT[squad[i]/5])
+		b.icon = icon(squad[i])
+		b.add_theme_constant_override("icon_max_width",110)
+		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.custom_minimum_size = Vector2(205,190)
+		friend_buttons[i] = b
+	stats = label(box,"",19)
+	var controls = put(box,HBoxContainer.new())
+	controls.alignment = BoxContainer.ALIGNMENT_CENTER
+	button(controls,"Benim için sırala",auto_order,"Gold")
+	button(controls,"Baştan sırala",clear_order,"Coral")
+	go = button(controls,Q[stage][0]+" parkuruna başla",confirm_order)
+	refresh_order()
+
+func toggle_order(i: int):
+	if order.has(i):
+		order.erase(i)
+	else:
+		order.append(i)
+	refresh_order()
+
+func auto_order():
+	for i in squad.size():
+		if not order.has(i):
+			order.append(i)
+	refresh_order()
+
+func clear_order():
+	order = []
+	refresh_order()
+
+func refresh_order():
+	for i in friend_buttons:
+		var place: int = order.find(i)
+		friend_buttons[i].text = FOOD[squad[i]]+("\n%d. sırada" % (place+1) if place>=0 else "\nSıra seç")
+		friend_buttons[i].modulate = Color.WHITE if place>=0 else Color("9aa7b8")
+	var done: bool = order.size() == squad.size()
+	stats.text = "Sıra hazır! Değiştirmek için bir arkadaşına yeniden tıkla." if done else "Şimdi %d. sıradaki arkadaşını seç" % (order.size()+1)
+	go.disabled = not done
+	go.modulate.a = 1.0 if done else 0.45
+
+func confirm_order():
+	if order.size() != squad.size():
+		return
+	squad = order.map(func(i): return squad[i])
+	friends = squad.duplicate()
+	ordered = true
+	begin_course()
+
+func add_friend(food: int):
+	if friends.size() < SQUAD_SIZE:
+		friends.append(food)
+	refresh_friends()
+
+func remove_friend(place: int):
+	friends.remove_at(place)
+	refresh_friends()
+
+func auto_friends():
+	friends = pick_squad()
+	refresh_friends()
+
+func clear_friends():
+	friends = []
+	refresh_friends()
+
+func refresh_friends():
+	for c in tube.get_children():
+		tube.remove_child(c)
+		c.queue_free()
+	for i in friends.size():
+		var b = put(tube,TextureButton.new())
+		b.texture_normal = icon(friends[i])
+		b.ignore_texture_size = true
+		b.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+		b.custom_minimum_size = Vector2(52,48)
+		b.tooltip_text = FOOD[friends[i]]+" takımdan çıksın"
+		b.pressed.connect(remove_friend.bind(i))
+	var full: bool = friends.size() >= SQUAD_SIZE
+	for food in friend_buttons:
+		var n: int = friends.count(food)
+		friend_buttons[food].text = FOOD[food]+("  ×%d" % n if n>0 else "")
+		friend_buttons[food].modulate = Color("7f8b9a") if full and n==0 else Color.WHITE
+	if friends.is_empty():
+		stats.text = "Henüz kimseyi seçmedin. Böyle başlarsan tek başına koşarsın."
+	else:
+		stats.text = "Takımında %d arkadaş var%s. Çıkarmak için aşağıdaki resmine tıkla." % [friends.size()," (en fazla %d)" % SQUAD_SIZE if full else ""]
+	if stage >= FIRST_OTHER_SYSTEM and friends.size() > 1:
+		go.text = "Koruma sırasını seç   →"
+	else:
+		go.text = Q[stage][0]+" parkuruna başla"
+
+func pick_squad() -> Array:
+	# Spread the few places over the whole deck, so every food group can join.
+	var rest = deck.duplicate()
+	rest.erase(chosen)
+	rest.sort()
+	var picked := []
+	for i in mini(SQUAD_SIZE,rest.size()):
+		picked.append(rest[i*rest.size()/SQUAD_SIZE])
+	return picked
+
 func begin_course():
 	clear()
+	ready_squad()
+	course_start = {squad=squad.duplicate(),energy=energy,oxygen=oxygen,delivered=delivered,zapped=zapped,total_collected=total_collected}
 	backdrop.hide()
 	runner = put(self,RUN_SCENE.instantiate())
-	runner.start(stage,chosen)
+	if stage < FIRST_OTHER_SYSTEM:
+		runner.start(stage,chosen,0,squad)
+	else:
+		runner.start(stage,RED_CELL,oxygen,squad)
 	runner.encounter.connect(meet_guard)
 	runner.reached_gate.connect(quiz)
 	runner.crossed_gate.connect(finish_course)
 	runner.collected.connect(collect)
 	runner.pause_requested.connect(toggle_pause)
+	runner.hurt.connect(lose_life)
+	runner.fell.connect(after_fall)
+	runner.friend_lost.connect(func(food): squad.erase(food))
+	runner.zapped.connect(func(): zapped += 1)
 	show_dashboard()
+
+func lose_life():
+	lives -= 1
+	dashboard.refresh(runner,energy,lives)
+
+func after_fall():
+	if lives > 0:
+		runner.respawn()
+		return
+	clear()
+	var box = screen("Menu")
+	label(box,"Canların bitti",40)
+	label(box,"Alyuvar "+Q[stage][0]+" parkurunda kaldı.",22)
+	label(box,"Mikroplara Boşluk tuşuyla ateş et veya yanlarından geç.",18)
+	go = button(box,"Parkuru 5 canla yeniden dene",retry_course)
+	button(box,"Turu bitir ve menüye dön",abandon,"Coral")
+
+func retry_course():
+	remove_course()
+	for key in course_start:
+		set(key,course_start[key])
+	lives = LIVES
+	begin_course()
 
 func meet_guard():
 	clear()
@@ -323,12 +542,32 @@ func resume_course():
 func show_dashboard():
 	dashboard = put(self,preload("res://run/dashboard.gd").new())
 	layers.append(dashboard)
-	dashboard.setup(stage,Q[stage][0],icon(chosen),FOOD[chosen])
-	dashboard.refresh(runner,energy)
+	if stage < FIRST_OTHER_SYSTEM:
+		dashboard.setup(stage,Q[stage][0],icon(chosen),FOOD[chosen])
+	else:
+		dashboard.setup(stage,Q[stage][0],cell_icon(),"Alyuvar")
+	dashboard.pause_clicked.connect(toggle_pause)
+	dashboard.refresh(runner,energy,lives)
+
+func cell_icon() -> Texture2D:
+	var disc := GradientTexture2D.new()
+	disc.fill = GradientTexture2D.FILL_RADIAL
+	disc.fill_from = Vector2(0.5,0.5)
+	disc.fill_to = Vector2(1,0.5)
+	disc.gradient = Gradient.new()
+	disc.gradient.offsets = [0.0,0.4,0.72,0.93,0.98]
+	disc.gradient.colors = [Color("a81a35"),Color("c42a3c"),Color("ff5563"),Color("e0263a"),Color("e0263a00")]
+	return disc
 
 func collect():
-	energy += 1
+	oxygen = runner.oxygen
 	total_collected += 1
+	if stage == runner.course.TISSUE:
+		# Cells use the delivered oxygen to make ATP.
+		delivered += 1
+		energy += 2
+	elif stage != runner.course.LUNG:
+		energy += 1
 
 func toggle_pause():
 	if runner.state not in [runner.State.RUNNING,runner.State.EXIT]:
@@ -342,9 +581,14 @@ func toggle_pause():
 		clear()
 		var box = screen("Menu")
 		label(box,"Mola  •  "+Q[stage][0],32)
-		label(box,"Koş    WASD / Yön tuşları      •      Zıpla    Boşluk")
-		label(box,"Turuncu engelden atla. Mavi duvarı dolaş. Mor duvarın hareketini izle.",18)
-		label(box,"Bir fen nöbetçisi yolunu keserse sorusunu yanıtla.",18)
+		label(box,"Klavye:  WASD / Yön tuşları ile koş, "+("Boşluk ile zıpla" if stage<FIRST_OTHER_SYSTEM else "E ile zıpla, Boşluk ile ateş et"))
+		label(box,"Fare:  İlk tıkla koş, sonra tıkla zıpla. İmleç yön verir, en alta indirince durur")
+		if stage < FIRST_OTHER_SYSTEM:
+			label(box,"Turuncu engelden atla. Mavi duvarı dolaş. Mor duvarın hareketini izle.",18)
+			label(box,"Bir fen nöbetçisi yolunu keserse sorusunu yanıtla.",18)
+		else:
+			label(box,"Pıhtıdan atla. Kolesterol plağını dolaş. Mikroplara değme, ateş et.",18)
+			label(box,"Kapakçık kalp atışıyla açılınca geç.",18)
 		button(box,"Devam et   (Esc)",toggle_pause)
 		button(box,"Turu bitir ve menüye dön",abandon,"Coral")
 
@@ -363,15 +607,18 @@ func abandon():
 func finish_course():
 	if runner.state != runner.State.FINISHED:
 		return
+	if stage == runner.course.LUNG:
+		# Blood always leaves the lungs with some oxygen.
+		oxygen = maxi(oxygen,MIN_OXYGEN)
 	remove_course()
 	stage += 1
-	if stage == FIRST_OTHER_SYSTEM:
+	if stage in [FIRST_OTHER_SYSTEM,RUN_STAGES]:
 		route()
 	else:
 		begin_course()
 
 func system_id():
-	return clampi(stage-FIRST_OTHER_SYSTEM+1,0,4)
+	return 0 if stage<FIRST_OTHER_SYSTEM else clampi(stage-RUN_STAGES+2,1,4)
 
 func route():
 	clear()
@@ -379,10 +626,19 @@ func route():
 	label(box,"Vücut haritası",36)
 	silhouette(box)
 	for i in 5:
-		var line = ["Ağız → Yutak → Yemek borusu → Mide → İnce bağırsak → Kalın bağırsak","Kalp ve damarlar","Alveoller ve mitokondri","Nefron","Bağışıklık ve sinir sistemi"][i]
+		var line = ["Ağız → Yutak → Yemek borusu → Mide → İnce bağırsak → Kalın bağırsak","Sağ kalp → Akciğer kılcalları → Sol kalp ve aort → Vücut kılcalları","Alveoller ve mitokondri","Nefron","Bağışıklık ve sinir sistemi"][i]
 		var l = label(box,SYSTEMS[i]+"    •    "+line)
 		l.modulate = Color("64ffcc") if i == system_id() else (Color.WHITE if i < system_id() else Color("a4b9ca"))
-	button(box,Q[stage][0]+" geçidine gir",quiz)
+	if stage < RUN_STAGES:
+		label(box,"Besinin sindirildi. Şimdi bir alyuvarsın!   Akciğerde O₂ topla, vücut hücrelerine ulaştır.",20).modulate = Color("ffda74")
+		label(box,"Pıhtıdan atla   •   Kolesterol plağını dolaş   •   Kapakçık açılınca geç   •   Boşluk: antikor at   •   Tıkla veya E: zıpla",18)
+		label(box,"Takımın seni mikroplardan korur. Herkes feda olunca tek kalırsın ve 5 canın azalmaya başlar.",18).modulate = Color("ff9aa5")
+		if stage == FIRST_OTHER_SYSTEM and (squad == null or squad.size() > 1):
+			go = button(box,"Koruma sırasını seç   →",choose_order)
+		else:
+			go = button(box,Q[stage][0]+" parkuruna başla",begin_course)
+	else:
+		go = button(box,Q[stage][0]+" geçidine gir",quiz)
 
 func silhouette(box):
 	var v = put(box,Control.new())
@@ -393,13 +649,13 @@ func silhouette(box):
 
 func _process(dt):
 	if runner != null and not runner.paused and runner.state in [runner.State.RUNNING,runner.State.EXIT]:
-		dashboard.refresh(runner,energy)
+		dashboard.refresh(runner,energy,lives)
 	if active:
 		reserve = maxf(0,reserve-dt)
 		stats.text = "ATP %d     Kalkan %d     Rezerv %d sn     Kombo ×%d" % [energy,shield,ceil(reserve),combo]
 
 func quiz():
-	if stage < FIRST_OTHER_SYSTEM and (runner == null or runner.state != runner.State.QUESTION):
+	if stage < RUN_STAGES and (runner == null or runner.state != runner.State.QUESTION):
 		return
 	clear()
 	var hud = screen("HUD")
@@ -415,7 +671,7 @@ func quiz():
 	silhouette(top)
 	var col = put(top,VBoxContainer.new())
 	var q = Q[stage]
-	label(col,"%02d / 11    •    %s    /    %s" % [stage+1,SYSTEMS[system_id()],q[0]],24)
+	label(col,"%02d / %d    •    %s    /    %s" % [stage+1,Q.size(),SYSTEMS[system_id()],q[0]],24)
 	stats = label(col,"")
 	var bar = put(col,ProgressBar.new())
 	bar.max_value = Q.size()
@@ -436,7 +692,7 @@ func quiz():
 			mol.modulate = [Color("ffd166"),Color("ff958b"),Color("c6afff")][g]
 			bounce(mol,1.05)
 	var box = screen("Quiz")
-	if stage == FIRST_OTHER_SYSTEM:
+	if system_id() == 1:
 		var pulse = top.get_child(0)
 		pulse.pivot_offset = Vector2(35,55)
 		var beat = pulse.create_tween().set_loops()
@@ -464,7 +720,7 @@ func quiz():
 	frame.modulate.a = 0.48
 	box.custom_minimum_size.x = 880
 	if stage >= FIRST_OTHER_SYSTEM:
-		label(box,["Glikoz ve amino asitler kana, uzun zincirli yağların çoğu önce lenfe geçer.","Alveol → kan → hücre → mitokondri   •   CO₂ ters yönde yol alır.","Nefron   •   Süzülme → geri emilim ve salgılama → idrar","Savunma hücreleri kan ve lenf yoluyla dolaşır.","Kaslar çalıştıkça oksijen ve enerji ihtiyacı artar."][stage-FIRST_OTHER_SYSTEM],17)
+		label(box,["Vücuttan gelen kan   →   sağ kulakçık   →   sağ karıncık","Alveoldeki O₂ kana, kandaki CO₂ alveole geçer.","Sol kulakçık   →   sol karıncık   →   aort","Kılcallarda O₂ ve besin hücreye, CO₂ ve atıklar kana geçer.","Alveol → kan → hücre → mitokondri   •   CO₂ ters yönde yol alır.","Nefron   •   Süzülme → geri emilim ve salgılama → idrar","Savunma hücreleri kan ve lenf yoluyla dolaşır.","Kaslar çalıştıkça oksijen ve enerji ihtiyacı artar."][stage-FIRST_OTHER_SYSTEM],17)
 	label(box,q[1],23)
 	if stage == STOMACH:
 		var ph = label(box,"pH 7")
@@ -490,7 +746,7 @@ func quiz():
 	feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var next_text = "Geçitten ilerle"
 	if runner != null:
-		next_text = "Kapıyı aç   →   " + (Q[stage+1][0] if stage+1<FIRST_OTHER_SYSTEM else "Sistemler haritası")
+		next_text = "Kapıyı aç   →   " + (Q[stage+1][0] if stage+1 not in [FIRST_OTHER_SYSTEM,RUN_STAGES] else "Sistemler haritası")
 	elif stage==Q.size()-1:
 		next_text = "Karnemi gör"
 	go = button(box,next_text,advance)
@@ -517,7 +773,7 @@ func answer(value):
 	var q = Q[stage]
 	if value != q[2]:
 		record_mistake()
-		feedback.text = "İpucu mikroskobu  •  "+q[5]+" Tekrar dene."
+		feedback.text = "Yanlış cevap. Bir daha düşün ve tekrar dene."
 		feedback.modulate = Color("ffd166")
 		return
 	reward_correct()
@@ -555,10 +811,11 @@ func report():
 	clear()
 	var box = screen("Report")
 	label(box,"Sistemler karnesi",36)
-	label(box,FOOD[chosen]+"   •   6 parkur tamamlandı   •   %d küre toplandı" % total_collected)
-	label(box,"Fen nöbetçileri   •   %d / 9 soru çözüldü" % cleared_guards)
-	label(box,"11 / 11 geçit açıldı    •    %d tekrar    •    En iyi kombo ×%d" % [mistakes,best])
+	label(box,FOOD[chosen]+"   •   %d parkur tamamlandı   •   %d küre toplandı" % [RUN_STAGES,total_collected])
+	label(box,"Fen nöbetçileri   •   %d / 9 soru çözüldü   •   Hücrelere ulaşan O₂   %d" % [cleared_guards,delivered])
+	label(box,"%d / %d geçit açıldı    •    %d tekrar    •    En iyi kombo ×%d" % [Q.size(),Q.size(),mistakes,best])
 	label(box,"ATP %d   •   Kalan kalkan %d   •   Rezerv %d sn" % [energy,shield,ceil(reserve)])
+	label(box,"Antikorla durdurulan mikrop   •   %d      (Antikorları akyuvarlar üretir.)" % zapped)
 	for i in 3:
 		label(box,"%s   × %d" % [GROUPS[i],count_groups[i]])
 	label(box,"Denge rozeti kazandın!" if count_groups == [5,5,5] else "Yeni turda her gruptan beş kart deneyebilirsin.")

@@ -5,21 +5,45 @@ const HALF_WIDTH := 4.2
 const PALETTES = [
 	["641634","ff8e92","e75570"], ["471640","f681ab","d24f7a"],
 	["391747","c6669e","a94e89"], ["801438","ff9461","dc5355"],
-	["6c2042","ffac7f","d96469"], ["3f1d57","ed81a2","b65586"]
+	["6c2042","ffac7f","d96469"], ["3f1d57","ed81a2","b65586"],
+	["3a0f33","b8476b","93305a"], ["4a2352","ffb3bd","c9617f"],
+	["6e0f1e","ff6a55","d63a3f"], ["52203a","f59a8c","bf4f63"]
 ]
 # [distance, opening] with jumps, left/right openings or a moving centre wall.
 const MOVING := 2
+# Paired heart valve leaflets that open with the beat and seal behind the runner.
+const VALVE := 3
+const FIRST_VESSEL := 6
+const LUNG := 7
+const TISSUE := 9
 const TRACKS = [
 	[[14,0],[28,1],[42,0],[56,-1],[70,1],[84,0]],
 	[[14,-1],[27,0],[42,1],[56,MOVING],[70,0],[85,-1],[98,0]],
 	[[14,0],[28,1],[41,-1],[56,0],[70,MOVING],[83,1],[98,0],[112,MOVING]],
 	[[14,-1],[28,0],[42,MOVING],[55,1],[70,-1],[83,0],[98,MOVING],[112,-1],[126,0]],
 	[[14,0],[28,MOVING],[41,0],[56,-1],[69,1],[84,MOVING],[98,0],[112,1],[126,MOVING],[140,0]],
-	[[14,-1],[27,1],[42,MOVING],[55,0],[70,-1],[84,0],[97,MOVING],[112,1],[125,-1],[140,MOVING],[154,0]]
+	[[14,-1],[27,1],[42,MOVING],[55,0],[70,-1],[84,0],[97,MOVING],[112,1],[125,-1],[140,MOVING],[154,0]],
+	[[14,0],[28,1],[42,VALVE],[56,0],[70,MOVING],[84,-1],[98,VALVE]],
+	[[14,-1],[28,MOVING],[42,0],[56,1],[70,0],[84,MOVING],[98,-1]],
+	[[14,1],[28,VALVE],[42,0],[56,MOVING],[70,VALVE],[84,-1],[98,0],[112,1]],
+	[[14,0],[28,-1],[42,MOVING],[56,0],[70,1],[84,VALVE],[98,MOVING],[112,0]]
 ]
-const ENCOUNTERS = [1,1,1,2,2,2]
+# Microbes on the road at the same time, per vessel course.
+const SWARM = [2,2,3,3]
+const HORIZON := 34.0
+var calm_until := 1.0
+var swarm_delay := 0.0
+var last_lane := 0
+const ENCOUNTERS = [1,1,1,2,2,2,0,0,0,0]
 var stops: Array[float] = []
 var moving_walls: Array[AnimatableBody3D] = []
+var clots: Array[PhysicsBody3D] = []
+var hazards: Array[Node3D] = []
+var valves: Array[Dictionary] = []
+# Difficulty restarts at a medium level when the runner enters the bloodstream.
+var level: int
+# The layout in use. Vessel courses are reshuffled on every visit.
+var track := []
 var art := Parts.new()
 var stage: int
 var finish: float
@@ -31,15 +55,16 @@ var portal := MeshInstance3D.new()
 var rng := RandomNumberGenerator.new()
 
 func center(d: float) -> float:
-	return (1.1+stage*0.18)*sin(d*0.12)
+	return (1.1+level*0.18)*sin(d*0.12)
 
 func point(x: float, y: float, d: float) -> Vector3:
 	return Vector3(center(d)+x,y,-d)
 
 func build(index: int):
 	stage = index
+	level = stage if stage<FIRST_VESSEL else stage-4
 	rng.seed = stage + 577
-	var track = TRACKS[stage]
+	track = TRACKS[stage] if stage<FIRST_VESSEL else shuffled(TRACKS[stage])
 	finish = track.back()[0] + 14.0
 	plan_encounters(track)
 	lighting()
@@ -49,6 +74,10 @@ func build(index: int):
 	solid(self,Vector3(0,-0.5,-finish/2),Vector3(17,1,finish+20))
 	scenery()
 	for spec in track:
+		if spec[1] == VALVE:
+			valve(spec[0])
+			pickup(point(0,0.94,spec[0]+2.0))
+			continue
 		barrier(spec[0], spec[1])
 		if spec[1] == 0:
 			pickup(point(0,2.30,spec[0]))
@@ -57,11 +86,131 @@ func build(index: int):
 				pickup(point(side*2.92,0.94,spec[0]-1.5))
 		else:
 			pickup(point(2.79*spec[1],0.94,spec[0]-1.0))
+	if stage in [LUNG,TISSUE]:
+		# Gas exchange happens all along the capillaries.
+		for i in track.size():
+			pickup(point([-1.9,1.9][i%2],0.89,track[i][0]+7.0))
 	pickup(point(0,0.89,4))
 	pickup(point(0,0.89,finish-6))
 	gate()
+	if stage >= FIRST_VESSEL:
+		oncoming()
+
+func shuffled(plan: Array) -> Array:
+	var kinds := plan.map(func(spec): return spec[1])
+	while true:
+		kinds.shuffle()
+		var fair := true
+		for i in range(1,kinds.size()):
+			# Two valves or two microbes in a row would mean standing still too long.
+			if kinds[i]==kinds[i-1] and kinds[i] in [VALVE,MOVING]:
+				fair = false
+		if fair:
+			break
+	var result := []
+	for i in plan.size():
+		var shift := 0 if i in [0,plan.size()-1] else randi_range(-1,1)
+		result.append([plan[i][0]+shift,kinds[i]])
+	return result
+
+func oncoming():
+	for i in SWARM[stage-FIRST_VESSEL]:
+		var hazard := preload("res://run/hazard.gd").new()
+		add_child(hazard)
+		hazard.build(self,(i+stage)%2==0)
+		hazards.append(hazard)
+
+func calm(distance: float):
+	# Nothing attacks until the runner sets off again.
+	for hazard in hazards:
+		hazard.rest()
+	calm_until = distance+1.0
+	swarm_delay = 0.0
+
+func move_hazards(dt: float, runner: float):
+	for hazard in hazards:
+		hazard.advance(dt,runner)
+	swarm_delay -= dt
+	if runner < calm_until or swarm_delay > 0:
+		return
+	# Enter at the far end of the visible road, always on the ground.
+	var start := minf(runner+HORIZON,finish-5.0)
+	if start-runner < 15.0:
+		return
+	for hazard in hazards:
+		if hazard.active and absf(hazard.distance-start) < 5.0:
+			return
+	for hazard in hazards:
+		if not hazard.active:
+			last_lane = (last_lane+randi_range(1,2))%3
+			hazard.launch(start,last_lane)
+			swarm_delay = randf_range(1.2,2.8)
+			return
+
+func microbes() -> Array:
+	var found: Array = hazards.filter(func(h): return h.active)
+	if stage >= FIRST_VESSEL:
+		found.append_array(moving_walls)
+	return found
+
+## Holds a microbe still while a friend leaps at it. finish_off ends that scene.
+func seize(microbe: Node3D):
+	if microbe is AnimatableBody3D:
+		moving_walls.erase(microbe)
+		barriers.erase(microbe)
+	else:
+		hazards.erase(microbe)
+
+func finish_off(microbe: Node3D):
+	if microbe is AnimatableBody3D:
+		microbe.queue_free()
+	else:
+		hazards.append(microbe)
+		microbe.rest()
+
+func destroy(microbe: Node3D):
+	if microbe is AnimatableBody3D:
+		moving_walls.erase(microbe)
+		barriers.erase(microbe)
+		microbe.queue_free()
+	else:
+		microbe.rest()
+
+func stops_shot(x: float, d: float) -> bool:
+	# Plaque and closed valves are solid. Shots fly over low clots.
+	for spec in track:
+		if absf(spec[0]-d) < 0.5 and spec[1] in [-1,1]:
+			if x*spec[1] < 5.05+level*0.16-HALF_WIDTH:
+				return true
+	for v in valves:
+		if absf(v.d-d) < 0.5 and v.open < 0.35:
+			return true
+	return false
+
+func attacker(at: Vector3) -> Node3D:
+	for hazard in hazards:
+		if hazard.touches(at):
+			return hazard
+	if stage >= FIRST_VESSEL:
+		for germ in moving_walls:
+			if absf(germ.position.z-at.z)<0.93 and absf(germ.position.x-at.x)<2.2:
+				return germ
+	return null
+
+func deadly(at: Vector3) -> bool:
+	return attacker(at) != null
+
+func respawn_point(d: float) -> float:
+	# Just past the last obstacle that was fully cleared.
+	var safe := 0.0
+	for spec in track:
+		if spec[0] < d-1.2:
+			safe = spec[0]+1.9
+	return safe
 
 func plan_encounters(track: Array):
+	if ENCOUNTERS[stage] == 0:
+		return
 	# Pick midpoints of open stretches, keeping a full obstacle between stops.
 	var gaps := [randi_range(1,track.size()-3)]
 	if ENCOUNTERS[stage] == 2:
@@ -75,7 +224,27 @@ func move_walls(time: float, distance: float):
 		var d := -wall.position.z
 		# Do not squeeze the player against the edge while crossing the opening.
 		if absf(d-distance)>0.79:
-			wall.position.x = center(d)+1.68*sin(time*(1.55+stage*0.12)+d)
+			var pace: float = wall.get_meta("pace",1.0)
+			var phase: float = wall.get_meta("phase",d)
+			wall.position.x = center(d)+1.68*sin(time*(1.55+level*0.12)*pace+phase)
+	for clot in clots:
+		# Clots swell out of the vessel floor early enough to react.
+		var ahead := -clot.position.z-distance
+		var h: float = clot.get_meta("height")
+		clot.position.y = lerpf(h*0.5,-h*0.62,smoothstep(9.5,13.5,ahead))
+	for v in valves:
+		if distance > v.d+0.95:
+			v.passed = true
+		var target := 0.0 if v.passed else smoothstep(-0.3,0.3,sin(time*2.3+v.d))
+		if not v.passed and hazards.any(func(h): return h.active and absf(h.distance-v.d)<2.4):
+			# A microbe pushes the leaflets apart.
+			target = 1.0
+		if absf(v.d-distance)<1.0 and not v.passed:
+			# Never close on a runner who is already between the leaflets.
+			target = maxf(target,v.open)
+		v.open = target
+		for i in 2:
+			v.leaves[i].position.x = center(v.d)+(2*i-1)*(2.15+2.1*target)
 
 func lighting():
 	var world := WorldEnvironment.new()
@@ -102,7 +271,7 @@ func surface(tunnel: bool):
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var segments := 56 if tunnel else 2
-	var radius: float = [7.6,6.5,6.1,10.0,7.7,7.1][stage]
+	var radius: float = [7.6,6.5,6.1,10.0,7.7,7.1,8.4,6.6,7.6,6.6][stage]
 	for row in range(-18,int(finish+20)*2):
 		var d := row/2.0
 		for j in segments+1:
@@ -126,8 +295,8 @@ func surface(tunnel: bool):
 		mat.shader = preload("res://run/tissue.gdshader")
 		mat.set_shader_parameter("shadow_color",Color(PALETTES[stage][0]))
 		mat.set_shader_parameter("lit_color",Color(PALETTES[stage][1]))
-		mat.set_shader_parameter("folds",[0.5,1.6,2.1,0.75,1.15,1.8][stage])
-		mat.set_shader_parameter("drift",2.6 if stage==2 else 0.0)
+		mat.set_shader_parameter("folds",[0.5,1.6,2.1,0.75,1.15,1.8,0.8,1.3,1.0,1.4][stage])
+		mat.set_shader_parameter("drift",2.6 if stage==2 else (1.7 if stage>=FIRST_VESSEL else 0.0))
 	else:
 		mat.shader = preload("res://run/road.gdshader")
 		mat.set_shader_parameter("ground",Color(PALETTES[stage][2]))
@@ -170,6 +339,24 @@ func scenery():
 				5:
 					art.ball(self,point(side*6.18,1.8,d),Vector3(3.44,6.6,3.82),pink)
 					art.ball(self,point(side*4.72,1.76,d),Vector3(0.55,0.81,0.58),"4fdce8")
+				6,8:
+					# Muscle columns and tendon-like cords line the heart chambers.
+					var column := art.ball(self,point(side*5.9,2.4,d),Vector3(1.7,6.8,1.9),["8d2b52","d8343f"][stage/8])
+					column.rotation.z = side*0.2
+					if d%6 == 0:
+						art.disk(self,point(side*5.1,3.4,d),Vector3(0.12,5.6,0.12),"ffd9c4").rotation.z = side*0.42
+						drifting_cell(side,d)
+				7:
+					# Alveoli cluster like grapes around the capillary.
+					for j in 5:
+						var r := rng.randf_range(1.1,2.0)
+						art.ball(self,point(side*rng.randf_range(5.3,6.6),rng.randf_range(0.8,5.2),d+j*0.4),Vector3.ONE*r,["ffc2cc","f79fb4","bfe6f7"][j%3])
+				9:
+					# Tissue cells with a visible nucleus wait for oxygen.
+					art.ball(self,point(side*5.6,1.9,d),Vector3(2.0,2.7,2.3),"f6a68f" if d%4 else "f2c08d")
+					art.ball(self,point(side*4.72,2.0,d),Vector3(0.6,0.85,0.8),"7446a6")
+					if d%8 == 0:
+						drifting_cell(side,d)
 			if d%4 == 0:
 				art.ball(self,point(side*4.74,rng.randf_range(2.4,5.66),d),Vector3.ONE*0.12,"+ffe1b0")
 	if stage == 0 or stage == 1:
@@ -195,16 +382,90 @@ func solid(parent: Node3D, at: Vector3, dimensions: Vector3, moving := false) ->
 	body.add_child(collider)
 	return body
 
+func drifting_cell(side: int, d: float):
+	var at := point(side*rng.randf_range(3.6,4.4),rng.randf_range(3.9,5.0),d)
+	var tint := "ef3346" if stage==8 else "a3264a"
+	var cell := art.ring(self,at,Vector3(0.44,0.8,0.44),tint)
+	cell.rotation = Vector3(rng.randf_range(0.5,1.4),0,side*0.5)
+	art.ball(cell,Vector3.ZERO,Vector3(1.75,0.14,1.75),tint)
+
+func arrows(obstacle: Node3D, width: float, turn: float, depth: float, tint := "+fff8d4"):
+	for i in [-1,0,1]:
+		var arrow := Node3D.new()
+		arrow.position = Vector3(i*width*0.3,0,depth)
+		arrow.rotation.z = turn
+		obstacle.add_child(arrow)
+		for sign_x in [-1,1]:
+			art.block(arrow,Vector3(sign_x*0.18,0,0),Vector3(0.55,0.15,0.05),tint).rotation.z = -sign_x*0.69
+
+func vessel_barrier(obstacle: PhysicsBody3D, lane: int, width: float, h: float):
+	if lane == 0:
+		# Clot: trapped cells held by pale fibrin threads.
+		clots.append(obstacle)
+		obstacle.set_meta("height",h)
+		art.block(obstacle,Vector3.ZERO,Vector3(width,h*0.8,0.6),"6d1027")
+		for i in 14:
+			var x := (i-6.5)*width/14.0
+			art.ball(obstacle,Vector3(x,0.07*sin(i*2.7),0.08),Vector3(0.82,h*0.94,0.86),["a81a35","c42a3c","8b1630"][i%3])
+		for i in 9:
+			art.block(obstacle,Vector3((i-4)*width/9.5,0,0.5),Vector3(0.05,h*1.05,0.04),"+ffe2b8").rotation.z = 0.75*(1 if i%2 else -1)
+		arrows(obstacle,width,0,0.56)
+	elif lane == MOVING:
+		# A bacterium patrols the vessel.
+		art.ball(obstacle,Vector3.ZERO,Vector3(width,2.75,1.0),"4f9d2f")
+		art.ball(obstacle,Vector3(0,0.1,0.1),Vector3(width*0.86,2.3,0.96),"86d13f")
+		for i in 14:
+			var a := TAU*i/14
+			var hair := art.disk(obstacle,Vector3(cos(a)*width*0.5,sin(a)*1.38,0),Vector3(0.11,0.5,0.11),"3a7a26")
+			hair.rotation.z = a-PI/2
+		for side in [-1,1]:
+			art.ball(obstacle,Vector3(side*0.55,0.3,0.52),Vector3(0.62,0.72,0.3),"fffbe6")
+			art.ball(obstacle,Vector3(side*0.47,0.25,0.66),Vector3(0.26,0.34,0.14),"291632")
+			art.block(obstacle,Vector3(side*0.55,0.78,0.6),Vector3(0.72,0.13,0.1),"2c5a1c").rotation.z = side*0.42
+		art.ball(obstacle,Vector3(0,-0.48,0.55),Vector3(0.8,0.26,0.14),"291632")
+	else:
+		# Plaque: yellow fatty lumps narrow one side of the vessel.
+		art.block(obstacle,Vector3.ZERO,Vector3(width*0.97,h*0.94,0.5),"c98a1c")
+		var columns := 7
+		for i in columns:
+			for j in 4:
+				var at := Vector3((i+0.5-columns/2.0)*width/columns,(j-1.5)*h/4.0,0.06+0.05*sin(i*3.1+j*1.7))
+				art.ball(obstacle,at,Vector3(width/columns*1.25,h/4.0*1.3,0.8),["ffd34d","f4b52e","ffe28a"][(i+2*j)%3])
+		arrows(obstacle,width,-lane*PI/2,0.6,"+3b1436")
+
+func valve(distance: int):
+	var leaves := []
+	for side in [-1,1]:
+		var leaf := solid(self,point(side*2.15,1.8,distance),Vector3(4.3,3.6,0.66),true) as AnimatableBody3D
+		moving_walls.erase(leaf)
+		leaf.set_meta("kind",VALVE)
+		barriers.append(leaf)
+		leaves.append(leaf)
+		art.block(leaf,Vector3.ZERO,Vector3(4.28,3.5,0.36),"f3c9b4")
+		for i in 5:
+			art.ball(leaf,Vector3((i-2)*0.86,0,0.1),Vector3(0.98,3.6,0.62),["ffe9d8","ffd7c2"][i%2])
+		art.disk(leaf,Vector3(-side*2.08,0,0.12),Vector3(0.24,3.62,0.6),"+5bffcb")
+	# A fixed fibrous ring marks the valve even while it is wide open.
+	art.ring(self,point(0,2.1,distance),Vector3(5.3,5.5,4.7),"ffe0c9").rotation.x = PI/2
+	valves.append({d=float(distance),leaves=leaves,open=0.0,passed=false})
+
 func barrier(distance: int, lane: int):
 	var jump := lane == 0
 	var moving := lane == MOVING
-	var width := 8.5 if jump else 5.05+stage*0.16
-	var h := 1.0+stage*0.064 if jump else 3.12
+	var width := 8.5 if jump else 5.05+level*0.16
+	var h := 1.0+level*0.064 if jump else 3.12
 	if moving:
 		width = 3.82
 	var x := 0.0 if moving else -lane*(HALF_WIDTH-width/2)
 	var obstacle := solid(self,point(x,h/2,distance),Vector3(width,h,0.84),moving)
+	obstacle.set_meta("kind",lane)
 	barriers.append(obstacle)
+	if stage >= FIRST_VESSEL:
+		if moving:
+			obstacle.set_meta("phase",randf()*TAU)
+			obstacle.set_meta("pace",randf_range(0.8,1.25)*[-1,1].pick_random())
+		vessel_barrier(obstacle,lane,width,h)
+		return
 	var paint := "ff8c26" if jump else "087ab1"
 	var trim := "+ffdf61" if jump else "+46f6f8"
 	if moving:
@@ -240,6 +501,18 @@ func pickup(at: Vector3):
 	token.position = at
 	add_child(token)
 	pickups.append(token)
+	if stage == LUNG:
+		# Two joined atoms make one oxygen molecule.
+		for side in [-1,1]:
+			art.ball(token,Vector3(side*0.16,0,0),Vector3.ONE*0.42,"37a8ff")
+			art.ball(token,Vector3(side*0.16-0.06,0.09,0.17),Vector3.ONE*0.1,"+e9fbff")
+		art.ring(token,Vector3.ZERO,Vector3(0.46,0.59,0.46),"+9be8ff").rotation.x = PI/2
+		return
+	if stage == TISSUE:
+		art.ball(token,Vector3.ZERO,Vector3(0.72,0.66,0.6),"ffb38f")
+		art.ball(token,Vector3(0,0,0.2),Vector3.ONE*0.3,"7446a6")
+		art.ring(token,Vector3.ZERO,Vector3(0.52,0.59,0.52),"+9dffd9").rotation.x = PI/2
+		return
 	art.ball(token,Vector3.ZERO,Vector3.ONE*0.48,"ffbf19")
 	art.ball(token,Vector3(-0.07,0.09,0.195),Vector3.ONE*0.11,"+fff7b5")
 	art.ring(token,Vector3.ZERO,Vector3(0.398,0.59,0.398),"+ffed7b").rotation.x = PI/2
