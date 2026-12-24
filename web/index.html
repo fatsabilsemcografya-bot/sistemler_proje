@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="tr"><head><meta charset="utf-8">
-<title>Boşaltım test ekranı</title>
-<meta name="claude:search" content="İnsan Vücudu Macerası oyununun tarayıcıda oynanan test sürümü. Bir su damlasıyla Bowman kapsülü, nefron kanalcığı, üreter ve mesane parkurlarında koşulur, böbrek taşı, tuz kristali, mikrop ve kas engelleri aşılır. Sindirim ve dolaşım parkurları da vardır. Alttaki düğmelerle istenen parkura geçilir. 3B koşu oyunu.">
+<title>İnsan Vücudu Macerası test ekranı</title>
+<meta name="claude:search" content="İnsan Vücudu Macerası oyununun tarayıcıda oynanan test sürümü. Bir su damlasıyla Bowman kapsülü, nefron kanalcığı, üreter ve mesane parkurlarında koşulur, böbrek taşı, tuz kristali, mikrop ve kas engelleri aşılır. Akyuvar ve sinir sinyaliyle koşulan son bölüm, sindirim ve dolaşım parkurları da vardır. Takım arkadaşları koşucuyu izler. Alttaki düğmelerle istenen parkura geçilir. 3B koşu oyunu.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Nunito:wght@500;700&display=swap">
 <style>
@@ -33,11 +33,12 @@ button[aria-pressed=true]{background:#ff5a5f;color:#2a0711}
 @media(pointer:coarse){#pad{display:flex}.keys{display:none}}
 p{margin:0 0 18px;max-width:70ch}
 </style></head><body>
-<header><h1>Boşaltım test ekranı</h1><button id="full" hidden>Tam ekran</button></header>
+<header><h1>İnsan Vücudu Macerası</h1><button id="full" hidden>Tam ekran</button></header>
 <div id="stage"><canvas id="canvas" width="1280" height="720" tabindex="0" aria-label="Oyun ekranı"></canvas>
 <div id="load" role="status"><b id="msg">Oyun yükleniyor</b><div id="track"><div id="bar"></div></div><span id="num"></span></div></div>
 <main>
 <div id="pad"><div><span></span><button data-k="up" aria-label="İleri">▲</button><span></span><button data-k="left" aria-label="Sol">◀</button><button data-k="down" aria-label="Geri">▼</button><button data-k="right" aria-label="Sağ">▶</button></div><button data-k="jump" id="jump">Zıpla</button></div>
+<h2>Son bölüm: koordinasyon</h2><div class="grid" id="last"></div>
 <h2>Boşaltım parkurları</h2><div class="grid" id="kidney"></div>
 <p class="keys"><b>Fare:</b> İlk tıkla koşu başlar, sonraki her tıkta zıplarsın. İmleç yön verir. Durmak için imleci oyunun en altına indir.<br><b>Klavye:</b> W A S D veya yön tuşlarıyla koş, boşlukla zıpla, Esc ile duraklat.<br>5 canın var. Mikroba veya dolaşımda karşıdan gelenlere değersen bir can kaybedersin.</p>
 <h2>Dolaşım parkurları</h2><div class="grid" id="vessel"></div>
@@ -47,8 +48,8 @@ p{margin:0 0 18px;max-width:70ch}
 <script src="oyun.js"></script>
 <script>
 {
-const $=i=>document.getElementById(i),canvas=$('canvas'),names=['Ağız','Yutak','Yemek borusu','Mide','İnce bağırsak','Kalın bağırsak','Sağ kalp','Akciğer kılcalları','Sol kalp ve aort','Vücut kılcalları',null,'Bowman kapsülü','Nefron kanalcığı','Üreter','Mesane ve üretra'];
-names.forEach((n,i)=>{if(!n)return;const b=document.createElement('button');b.textContent=n;b.disabled=true;b.id='p'+i;b.dataset.s=i;b.setAttribute('aria-pressed','false');b.onclick=()=>go(i);$(i<6?'gut':i<10?'vessel':'kidney').append(b)});
+const $=i=>document.getElementById(i),canvas=$('canvas'),names=['Ağız','Yutak','Yemek borusu','Mide','İnce bağırsak','Kalın bağırsak','Sağ kalp','Akciğer kılcalları','Sol kalp ve aort','Vücut kılcalları',null,'Bowman kapsülü','Nefron kanalcığı','Üreter','Mesane ve üretra','Bağışıklık','Sinir sistemi'];
+names.forEach((n,i)=>{if(!n)return;const b=document.createElement('button');b.textContent=n;b.disabled=true;b.id='p'+i;b.dataset.s=i;b.setAttribute('aria-pressed','false');b.onclick=()=>go(i);$(i<6?'gut':i<10?'vessel':i<15?'kidney':'last').append(b)});
 const mark=i=>document.querySelectorAll('[data-s]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.s===i)));
 function go(i){window.oyunaGit(i);mark(i);canvas.focus({preventScroll:true});$('stage').scrollIntoView({block:'nearest'})}
 $('menu').onclick=()=>{window.oyunMenu();mark(-1);canvas.focus({preventScroll:true});$('stage').scrollIntoView({block:'nearest'})};
@@ -57,7 +58,7 @@ document.querySelectorAll('[data-k]').forEach(b=>{const send=v=>window.oyunTusu?
 b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);send(true)};
 b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>send(false);b.oncontextmenu=e=>e.preventDefault()});
 if(document.fullscreenEnabled){$('full').hidden=false;$('full').onclick=()=>$('stage').requestFullscreen().then(()=>canvas.focus()).catch(()=>{$('full').hidden=true})}
-window.oyunHazir=()=>setTimeout(()=>{$('load').remove();document.querySelectorAll('button:disabled').forEach(b=>b.disabled=false);go(11)},50);
+window.oyunHazir=()=>setTimeout(()=>{$('load').remove();document.querySelectorAll('button:disabled').forEach(b=>b.disabled=false);go(15)},50);
 const fail=e=>{console.error(e);$('msg').textContent='Oyun açılamadı';$('num').textContent='Sayfayı yenile. Sorun sürerse: '+(e?.message||e)};
 async function start(){
  // The engine is about 10 MB compressed and is unpacked here in the browser.

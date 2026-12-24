@@ -29,6 +29,9 @@ var collected_count := 0
 var oxygen := 0
 var next_stop := 0
 var guardian
+var team := preload("res://run/team.gd").new()
+# Camera height and distance. A team behind the runner needs a wider view.
+var view_offset := Vector2(3.62,5.36)
 var encounter_camera: Camera3D
 var clock := 0.0
 var jump_buffer := 0.0
@@ -51,12 +54,17 @@ func _ready():
 				InputMap.action_add_event(action,event)
 	add_child(sound)
 
-func start(stage: int, food: int, carried_oxygen := 0):
+func start(stage: int, food: int, carried_oxygen := 0, friends := [], badges := []):
 	oxygen = carried_oxygen
 	course.build(stage)
 	course.move_walls(0.0,0.0)
 	mascot.build(food)
 	mascot.oxygenate(oxygen>0)
+	add_child(team)
+	if not friends.is_empty():
+		view_offset = Vector2(4.75,7.3)
+	team.build(course,friends,food if stage>=course.FIRST_VESSEL else -1,badges)
+	team.oxygenate(oxygen>0)
 	update_view(1.0)
 
 func _input(event: InputEvent):
@@ -91,7 +99,7 @@ func mouse_axis() -> Vector2:
 		return Vector2.ZERO
 	# Run towards the point under the cursor, measured at the runner's depth.
 	var view := get_viewport().get_visible_rect().size
-	var depth := 5.5
+	var depth := view_offset.y+0.14
 	var x := (pointer.x/view.x*2-1)*depth*tan(deg_to_rad(camera.fov/2))*view.x/view.y
 	var target := camera.position+camera.basis*Vector3(x,0,-depth)
 	var gap := target.x-player.position.x
@@ -119,6 +127,7 @@ func respawn():
 	player.velocity = Vector3.ZERO
 	mascot.rotation = Vector3.ZERO
 	mascot.scale = Vector3.ONE
+	team.reset(distance)
 	for hazard in course.hazards:
 		hazard.restart()
 	safe_time = 2.0
@@ -146,6 +155,7 @@ func _physics_process(dt: float):
 	course.move_walls(clock,distance)
 	move_player(axis, dt)
 	mascot.animate(dt,player.velocity,player.is_on_floor())
+	team.follow(dt,player.position,distance)
 	update_view(dt)
 	update_pickups()
 	for hazard in course.hazards:
@@ -187,6 +197,7 @@ func summon(host: int):
 	entrance.tween_interval(0.45)
 	entrance.tween_property(encounter_camera,"transform",close_up,0.34)
 	entrance.tween_callback(player.hide)
+	entrance.tween_callback(team.hide)
 	entrance.tween_callback($Shadow.hide)
 	entrance.tween_callback(host_ready.emit)
 
@@ -199,6 +210,7 @@ func clear_encounter():
 	camera.make_current()
 	encounter_camera.queue_free()
 	player.show()
+	team.show()
 	$Shadow.show()
 	sparkle(guardian.position+Vector3.UP*1.82)
 	var leave: Tween = guardian.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
@@ -238,9 +250,9 @@ func update_view(dt: float):
 	var side: float = player.position.x-course.center(distance)
 	var target_x: float = course.center(distance)+side*0.60
 	camera.position.x = lerpf(camera.position.x,target_x,1-exp(-8.0*dt))
-	camera.position.y = 3.62+player.position.y*0.20
-	camera.position.z = player.position.z+5.36
-	camera.look_at(Vector3(course.center(distance+3.0)+side*0.52,1.33,-distance-3.0))
+	camera.position.y = view_offset.x+player.position.y*0.20
+	camera.position.z = player.position.z+view_offset.y
+	camera.look_at(Vector3(course.center(distance+3.0)+side*0.52,1.33 if team.members.is_empty() else 0.75,-distance-3.0))
 	$Shadow.position = Vector3(player.position.x,0.02,player.position.z)
 	$Shadow.scale = Vector3.ONE*(1.0-0.18*player.position.y)
 	for obstacle in course.barriers:
@@ -268,6 +280,7 @@ func update_pickups():
 			elif course.stage == course.LUNG:
 				oxygen += 1
 			mascot.oxygenate(oxygen>0)
+			team.oxygenate(oxygen>0)
 			token.hide()
 			sparkle(token.position)
 			collected_count += 1

@@ -4,7 +4,7 @@ var game
 var failures := 0
 var seen := {}
 var hosts := [0,0,0]
-var expected_route := ["Ağız","Yutak","Yemek borusu","Mide","İnce bağırsak","Kalın bağırsak","Sağ kalp","Akciğer kılcalları","Sol kalp ve aort","Vücut kılcalları","Bowman kapsülü","Nefron kanalcığı","Üreter","Mesane ve üretra"]
+var expected_route := ["Ağız","Yutak","Yemek borusu","Mide","İnce bağırsak","Kalın bağırsak","Sağ kalp","Akciğer kılcalları","Sol kalp ve aort","Vücut kılcalları","Bowman kapsülü","Nefron kanalcığı","Üreter","Mesane ve üretra","Bağışıklık","Sinir sistemi"]
 
 func _initialize():
 	call_deferred("run")
@@ -126,13 +126,14 @@ func play_course(level: int):
 	var index: int = level if level<10 else level-1
 	verify(run.course.stage==index,"Wrong course")
 	var track = run.course.track
-	verify(run.course.finish==(98+14*index if index<6 else [112,112,126,126][(index-6)%4]),"Course length")
+	verify(run.course.finish==(98+14*index if index<6 else ([112,112,126,126][(index-6)%4] if index<14 else [126,140][index-14])),"Course length")
 	for j in range(1,track.size()):
 		verify(track[j][0]-track[j-1][0]>=12,"Obstacles too close")
-	verify(run.course.stops.size()==[1,1,1,2,2,2,0,0,0,0,0,0,0,0][index],"Missing stops")
+	verify(run.course.stops.size()==[1,1,1,2,2,2,0,0,0,0,0,0,0,0,0,0][index],"Missing stops")
 	verify(game.Q[level][0] == expected_route[index],"Wrong stop")
 	verify(run.course.door.collision_layer != 0,"Gate initially open")
 	verify(game.chosen == 11 and run.mascot.torso.get_child_count()>0,"Lost runner")
+	check_team(run)
 	game.quiz()
 	game.advance()
 	verify(not game.active and game.stage==level,"Bypassed track")
@@ -152,7 +153,7 @@ func play_course(level: int):
 	var energy_before: int = game.energy
 	var oxygen_before: int = game.oxygen
 	if in_kidney:
-		verify(run.mascot.cell_parts.is_empty(),"Runner should be a water drop")
+		verify(run.mascot.cell_parts.is_empty(),"Runner should have no blood colours")
 		await check_valve(run)
 		await check_mouse(run)
 		await check_lives(run)
@@ -238,6 +239,10 @@ func play_course(level: int):
 	elif index==run.course.TISSUE:
 		verify(game.oxygen==oxygen_before-run.collected_count and game.oxygen>=0,"Oxygen not delivered")
 		verify(game.energy==energy_before+2*run.collected_count and game.delivered==run.collected_count,"Cells made no ATP")
+	elif index==run.course.IMMUNE:
+		verify(game.caught==run.collected_count,"Germs not counted")
+	elif index==run.course.NERVE:
+		verify(game.energy==energy_before+run.collected_count,"Sodium gave no points")
 	elif index>=run.course.URETER:
 		verify(game.removed==removed_before+run.collected_count and game.energy==energy_before,"Urea not carried out")
 	elif index==run.course.CAPSULE:
@@ -246,6 +251,21 @@ func play_course(level: int):
 		verify(game.lives>0,"Course is not survivable")
 		print("  lives left ",game.lives)
 	print(expected_route[index],"  distance=",run.distance,"  pickups=",run.collected_count)
+
+func check_team(run):
+	var team = run.team
+	verify(team.members.size()==6 and not game.teammates().has(game.chosen),"Missing teammates")
+	verify(team.visible,"Team hidden")
+	for friend in team.members:
+		verify(friend.position.z>run.player.position.z+1.0,"Teammate ahead of the leader")
+	# Teammates repeat a jump where the leader jumped.
+	team.trail.clear()
+	for i in 60:
+		var d := i*0.1
+		team.follow(0.016,run.course.point(1.0,1.5 if absf(d-3.0)<0.35 else 0.0,d),d)
+		if i == 43:
+			verify(team.members[0].position.y>1.0 and team.members[2].position.y<0.1,"Teammates do not follow the path")
+	team.reset(run.distance)
 
 func check_urea(run):
 	# Urea costs one point, never blocks the runner and does not count as collected.
@@ -346,7 +366,7 @@ func check_lives(run):
 			verify(c.hazards[i].lane!=c.hazards[i+1].lane,"Pair in one lane")
 
 func index_pairs(c) -> bool:
-	return c.stage > c.LUNG and c.stage < c.FIRST_KIDNEY
+	return c.stage > c.LUNG
 
 func check_variety():
 	var layouts := {}
@@ -473,12 +493,16 @@ func run():
 			game.quiz()
 			verify(not game.active,"Quiz opened before the kidney run")
 			game.go.pressed.emit()
+		if i == 15:
+			verify(game.runner==null and game.layers.back().name=="Map" and game.lives==5,"Last system needs an introduction")
+			await check_layout()
+			game.go.pressed.emit()
 		if game.is_course(i):
 			await play_course(i)
 			if not game.active:
 				quit(1)
 				return
-		elif i<game.Q.size()-1:
+		else:
 			await check_layout()
 			game.quiz()
 		verify(game.stage==i,"Wrong index")

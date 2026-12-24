@@ -50,7 +50,10 @@ const DROP = 16
 # The kidney courses follow the respiration question.
 const KIDNEY = 11
 const KIDNEY_END = 15
-const COURSE_COUNT = 14
+const NERVE = 16
+const COURSE_COUNT = 16
+const WHITE_CELL = 17
+const SIGNAL = 18
 const MIN_OXYGEN = 3
 const LIVES := 5
 var lives := LIVES
@@ -58,6 +61,7 @@ var course_start := {}
 var oxygen := 0
 var delivered := 0
 var removed := 0
+var caught := 0
 var runner
 var dashboard
 var chosen := -1
@@ -160,7 +164,7 @@ func menu():
 	var box = screen("Menu")
 	label(box,"İnsan Vücudu Macerası",42)
 	picture(box,preload("res://cover.png"),360)
-	label(box,"14 parkur  •  9 sürpriz soru  •  17 biyo-geçit")
+	label(box,"16 parkur  •  9 sürpriz soru  •  17 biyo-geçit")
 	button(box,"Hızlı başla   •   Koşucunu seç",quick_start)
 	button(box,"Kendi takımımı kur",lab,"Gold")
 
@@ -240,6 +244,7 @@ func start():
 	oxygen = 0
 	delivered = 0
 	removed = 0
+	caught = 0
 	lives = LIVES
 	science = preload("res://run/science.gd").new()
 	var box = screen("Map")
@@ -281,7 +286,7 @@ func start():
 		b.tooltip_text = FOOD[i]
 		roster_buttons[i] = b
 	pick_runner(deck.front())
-	label(box,"Klavye: WASD ve Boşluk    •    Fare: İlk tıkla koş, sonra tıkla zıpla",19)
+	label(box,"Klavye: WASD ve Boşluk    •    Fare: İlk tıkla koş, sonra tıkla zıpla    •    Takımın arkandan gelir",19)
 	go = button(box,"Ağız parkuruna başla",begin_course)
 	var row_bottom = put(box,HBoxContainer.new())
 	row_bottom.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -306,17 +311,48 @@ func pick_runner(food: int):
 	spin.tween_property(model,"rotation:y",-0.34,1.4)
 
 func is_course(index: int) -> bool:
-	return index < RUN_STAGES or (index >= KIDNEY and index < KIDNEY_END)
+	# Respiration is the only stop without a course.
+	return index != LUNGS and index < Q.size()
 
 func course_index() -> int:
 	return stage if stage < RUN_STAGES else stage-KIDNEY+RUN_STAGES
 
+func runner_kind() -> int:
+	if stage < FIRST_OTHER_SYSTEM:
+		return chosen
+	if stage < KIDNEY:
+		return RED_CELL
+	if stage < KIDNEY_END:
+		return DROP
+	return SIGNAL if stage == NERVE else WHITE_CELL
+
+func runner_name() -> String:
+	return FOOD[chosen] if stage < FIRST_OTHER_SYSTEM else ["Alyuvar","Su damlası","Akyuvar","Sinyal"][runner_kind()-RED_CELL]
+
+func teammates() -> Array:
+	# Different foods first, taking turns between the groups, then repeated cards.
+	var groups := [[],[],[]]
+	var spare := []
+	for food in deck:
+		if food == chosen or food in groups[food/5]:
+			spare.append(food)
+		else:
+			groups[food/5].append(food)
+	spare.erase(chosen)
+	var result := []
+	while groups.any(func(g): return not g.is_empty()):
+		for g in groups:
+			if not g.is_empty():
+				result.append(g.pop_front())
+	return (result+spare).slice(0,6)
+
 func begin_course():
 	clear()
-	course_start = {energy=energy,oxygen=oxygen,delivered=delivered,removed=removed,total_collected=total_collected}
+	course_start = {energy=energy,oxygen=oxygen,delivered=delivered,removed=removed,caught=caught,total_collected=total_collected}
 	backdrop.hide()
 	runner = put(self,RUN_SCENE.instantiate())
-	runner.start(course_index(),chosen if stage<FIRST_OTHER_SYSTEM else (RED_CELL if stage<KIDNEY else DROP),oxygen)
+	var friends := teammates()
+	runner.start(course_index(),runner_kind(),oxygen,friends,friends.map(icon))
 	runner.encounter.connect(meet_guard)
 	runner.reached_gate.connect(quiz)
 	runner.crossed_gate.connect(finish_course)
@@ -338,8 +374,8 @@ func after_fall():
 	clear()
 	var box = screen("Menu")
 	label(box,"Canların bitti",40)
-	label(box,("Alyuvar " if stage<KIDNEY else "Su damlası ")+Q[stage][0]+" parkurunda kaldı.",22)
-	label(box,("Karşıdan gelenlerden yana kaç. " if stage<KIDNEY else "")+"Mikrop uzaklaşınca boş taraftan geç.",18)
+	label(box,runner_name()+" "+Q[stage][0]+" parkurunda kaldı.",22)
+	label(box,"Hareket edenlere değme. Uzaklaşınca boş taraftan geç.",18)
 	go = button(box,"Parkuru 5 canla yeniden dene",retry_course)
 	button(box,"Turu bitir ve menüye dön",abandon,"Coral")
 
@@ -386,9 +422,10 @@ func show_dashboard():
 	if stage < FIRST_OTHER_SYSTEM:
 		dashboard.setup(stage,Q[stage][0],icon(chosen),FOOD[chosen])
 	elif stage < KIDNEY:
-		dashboard.setup(stage,Q[stage][0],cell_icon(),"Alyuvar")
+		dashboard.setup(stage,Q[stage][0],cell_icon(),runner_name())
 	else:
-		dashboard.setup(course_index(),Q[stage][0],cell_icon([Color("9be3ff"),Color("5cc8fb"),Color("35b4f7"),Color("1b8fd6"),Color("1b8fd600")]),"Su damlası")
+		var tint := Color({DROP:"35b4f7",WHITE_CELL:"cdb8f5",SIGNAL:"ffd21f"}[runner_kind()])
+		dashboard.setup(course_index(),Q[stage][0],cell_icon([tint.lightened(0.5),tint.lightened(0.25),tint,tint.darkened(0.2),Color(tint,0)]),runner_name())
 	dashboard.pause_clicked.connect(toggle_pause)
 	dashboard.refresh(runner,energy,lives)
 
@@ -405,7 +442,9 @@ func cell_icon(colors := [Color("a81a35"),Color("c42a3c"),Color("ff5563"),Color(
 func collect():
 	oxygen = runner.oxygen
 	total_collected += 1
-	if runner.course.stage >= runner.course.URETER:
+	if runner.course.stage == runner.course.IMMUNE:
+		caught += 1
+	elif runner.course.stage in [runner.course.URETER,runner.course.BLADDER]:
 		# Urea carried through the ureter and bladder leaves the body.
 		removed += 1
 	elif runner.course.stage == runner.course.TISSUE:
@@ -432,6 +471,12 @@ func toggle_pause():
 		if stage < FIRST_OTHER_SYSTEM:
 			label(box,"Turuncu engelden atla. Mavi duvarı dolaş. Mor duvarın hareketini izle.",18)
 			label(box,"Bir fen nöbetçisi yolunu keserse sorusunu yanıtla.",18)
+		elif stage == NERVE:
+			label(box,"Miyelin kılıftan atla. Hasarlı lifi dolaş. Toksine değme.",18)
+			label(box,"Na+ iyonlarını topla. Sinaps açılınca geç.",18)
+		elif stage >= KIDNEY_END:
+			label(box,"Hücre atığından atla. Şişmiş dokuyu dolaş. Büyük mikroba ve virüse değme.",18)
+			label(box,"Küçük mikropları yakala. Lenf kapakçığı açılınca geç.",18)
 		elif stage >= KIDNEY:
 			label(box,"Böbrek taşından atla. Tuz kristallerini dolaş. Mikroba değme.",18)
 			label(box,"Kanalcıkta yararlı maddeleri topla, üreye dokunma. Sonraki parkurlarda üreyi dışarı taşı.",18)
@@ -461,7 +506,9 @@ func finish_course():
 		oxygen = maxi(oxygen,MIN_OXYGEN)
 	remove_course()
 	stage += 1
-	if stage in [FIRST_OTHER_SYSTEM,RUN_STAGES,KIDNEY_END]:
+	if stage == Q.size():
+		report()
+	elif stage in [FIRST_OTHER_SYSTEM,RUN_STAGES,KIDNEY_END]:
 		route()
 	else:
 		begin_course()
@@ -481,13 +528,19 @@ func route():
 	label(box,"Vücut haritası",36)
 	silhouette(box)
 	for i in 5:
-		var line = ["Ağız → Yutak → Yemek borusu → Mide → İnce bağırsak → Kalın bağırsak","Sağ kalp → Akciğer kılcalları → Sol kalp ve aort → Vücut kılcalları","Alveoller ve mitokondri","Bowman kapsülü → Nefron kanalcığı → Üreter → Mesane ve üretra","Bağışıklık ve sinir sistemi"][i]
+		var line = ["Ağız → Yutak → Yemek borusu → Mide → İnce bağırsak → Kalın bağırsak","Sağ kalp → Akciğer kılcalları → Sol kalp ve aort → Vücut kılcalları","Alveoller ve mitokondri","Bowman kapsülü → Nefron kanalcığı → Üreter → Mesane ve üretra","Bağışıklık → Sinir sistemi"][i]
 		var l = label(box,SYSTEMS[i]+"    •    "+line)
 		l.modulate = Color("64ffcc") if i == system_id() else (Color.WHITE if i < system_id() else Color("a4b9ca"))
 	if stage < RUN_STAGES:
 		label(box,"Besinin sindirildi. Şimdi bir alyuvarsın!   Akciğerde O₂ topla, vücut hücrelerine ulaştır.",20).modulate = Color("ffda74")
 		label(box,"Pıhtıdan atla   •   Kolesterol plağını dolaş   •   Kapakçık açılınca geç",18)
 		label(box,"5 canın var! Mikroba veya karşıdan gelen pıhtı ve virüse değersen bir can kaybedersin.",18).modulate = Color("ff9aa5")
+		go = button(box,Q[stage][0]+" parkuruna başla",begin_course)
+	elif stage >= KIDNEY_END:
+		label(box,"Son bölüm!   Önce akyuvar olup mikropları yakala, sonra sinyal olup beyne ulaş.",20).modulate = Color("ffda74")
+		label(box,"Atıktan ve miyelinden atla   •   Dar geçidi dolaş   •   Kapakçık ve sinaps açılınca geç",18)
+		label(box,"5 canın var! Büyük mikroba, virüse veya toksine değersen bir can kaybedersin.",18).modulate = Color("ff9aa5")
+		lives = LIVES
 		go = button(box,Q[stage][0]+" parkuruna başla",begin_course)
 	elif is_course(stage):
 		label(box,"Şimdi bir su damlasısın!   Kandan süzül, yararlı maddeleri geri kazandır, atıkları dışarı taşı.",20).modulate = Color("ffda74")
@@ -604,9 +657,10 @@ func quiz():
 	feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var next_text = "Geçitten ilerle"
 	if runner != null:
-		next_text = "Kapıyı aç   →   " + (Q[stage+1][0] if stage+1 not in [FIRST_OTHER_SYSTEM,RUN_STAGES,KIDNEY_END] else "Sistemler haritası")
-	elif stage==Q.size()-1:
-		next_text = "Karnemi gör"
+		if stage == NERVE:
+			next_text = "Son kapıyı aç   →   Karnem"
+		else:
+			next_text = "Kapıyı aç   →   " + (Q[stage+1][0] if stage+1 not in [FIRST_OTHER_SYSTEM,RUN_STAGES,KIDNEY_END] else "Sistemler haritası")
 	go = button(box,next_text,advance)
 	go.hide()
 	active = true
@@ -670,7 +724,7 @@ func report():
 	var box = screen("Report")
 	label(box,"Sistemler karnesi",36)
 	label(box,FOOD[chosen]+"   •   %d parkur tamamlandı   •   %d küre toplandı" % [COURSE_COUNT,total_collected])
-	label(box,"Fen nöbetçileri   •   %d / 9 soru çözüldü   •   Hücrelere ulaşan O₂   %d   •   Atılan üre   %d" % [cleared_guards,delivered,removed])
+	label(box,"Fen nöbetçileri   •   %d / 9 soru çözüldü   •   Hücrelere ulaşan O₂   %d   •   Atılan üre   %d   •   Yakalanan mikrop   %d" % [cleared_guards,delivered,removed,caught])
 	label(box,"%d / %d geçit açıldı    •    %d tekrar    •    En iyi kombo ×%d" % [Q.size(),Q.size(),mistakes,best])
 	label(box,"ATP %d   •   Kalan kalkan %d   •   Rezerv %d sn" % [energy,shield,ceil(reserve)])
 	for i in 3:

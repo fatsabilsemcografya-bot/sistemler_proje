@@ -90,6 +90,26 @@ Solunum sorusundan sonra bir **su damlası** olursun, çünkü alyuvarlar sağl�
 Gerçekte ürenin bir kısmı da geri emilir, süzme aralıkları açılıp kapanmaz. Oyun bunları sadeleştirir.
 Boşaltıma 5 canla başlarsın. Karşıdan gelen engel ve fen nöbetçisi yoktur.
 
+### Son bölüm: koordinasyon parkurları
+
+![Sinyal ve takımı sinir sisteminde](docs/sinir-sistemi.png)
+
+| Parkur | Koşucu | Görev | Engeller |
+|---|---|---|---|
+| Bağışıklık | Akyuvar | Küçük mikropları yakala | Hücre atığı, şişmiş doku, lenf kapakçığı, büyük mikrop, karşıdan gelen virüs |
+| Sinir sistemi | Sinyal | Na+ iyonlarını topla ve beyne ulaş | Miyelin kılıf, hasarlı lif, sinaps, toksin |
+
+Bölüme 5 canla başlarsın. Büyük mikrop, virüs ve toksin can götürür. Son kapıdan geçince karnen açılır.
+Uyarı miyelinli sinirde boğumdan boğuma atlar, bu yüzden sinyal miyelin kılıfın üstünden zıplar.
+
+### Takım arkadaşları
+
+![Takım avokadonun arkasında koşuyor](docs/takim.png)
+
+Takımından altı besin koşucunun arkasından gelir, onun yolunu izler ve aynı yerde zıplar. Önce farklı besinler seçilir.
+Sindirimden sonra takım da koşucuyla birlikte dönüşür. Başlarının üstündeki resim hangi besin olduklarını gösterir.
+Arkadaşlar engellere çarpmaz ve can kaybettirmez.
+
 ### Fen nöbetçileri
 
 ![Volt parkurda koşucunun yolunu kesiyor](docs/karsilasma.png)
@@ -103,7 +123,7 @@ Nöbetçi önüne çıktığında koşu ve zıplama durur. Fare veya 1, 2, 3 tu�
 Yanlış yanıtta ipucunu okuyarak tekrar dene. Doğru yanıtın açıklamasını okuduktan sonra **Koşuya dön** düğmesiyle aynı noktadan devam et.
 
 Her parkurun sonundaki organ sorusunu da çözmen gerekir. Doğru cevaptan sonra **Kapıyı aç** düğmesine bas ve yeşil geçitten koşarak geç.
-Dolaşımdan sonra bir solunum sorusu, ardından dört boşaltım parkuru gelir. İki koordinasyon sorusuyla tur biter. Toplam 26 doğru yanıtla karnene ulaşırsın.
+Dolaşımdan sonra bir solunum sorusu, ardından dört boşaltım ve iki koordinasyon parkuru gelir. Toplam 26 doğru yanıtla karnene ulaşırsın.
 
 ## Otomatik kontrol
 
@@ -114,7 +134,7 @@ godot --headless --import
 godot --headless --fixed-fps 60 -s test.gd
 ```
 
-Test 24 soru kartını kontrol eder, 15 modeli oluşturur ve 14 parkuru Godot girdileriyle oynar. Dokuz karşılaşmada ve 17 biyo-geçitte yanlış cevap, hareket kilidi ve doğru cevap akışını sınar. Başarılı koşunun son satırı `PASS` olur.
+Test 24 soru kartını kontrol eder, 15 modeli oluşturur ve 16 parkuru Godot girdileriyle oynar. Dokuz karşılaşmada ve 17 biyo-geçitte yanlış cevap, hareket kilidi ve doğru cevap akışını sınar. Başarılı koşunun son satırı `PASS` olur.
 
 ## Tasarımı yönlendiren beş ilke
 
@@ -158,9 +178,9 @@ bir ATP daha düşer. Sıfır ATP ilerlemeyi engellemez. Solunum geçidi 8 ATP v
 ## Sahne akışı ve entegrasyon
 
 - Main (Node2D) → üç Parallax2D → Sprite2D. gut.png tam arka plan, iki ayrı hızda kayan yiyecekler orta ve ön katmanlardır.
-- Menu → isteğe bağlı Lab → Map (koşucu seçimi ve 3B önizleme) → altı kez Run + HUD + Quiz → sistem haritası → dört dolaşım parkuru → solunum sorusu → dört boşaltım parkuru → koordinasyon soruları → Report.
+- Menu → isteğe bağlı Lab → Map (koşucu seçimi ve 3B önizleme) → altı kez Run + HUD + Quiz → sistem haritası → dört dolaşım parkuru → solunum sorusu → dört boşaltım parkuru → iki koordinasyon parkuru → Report.
 - `run/Run.tscn` içinde CharacterBody3D, kapsül çarpışması, 3B koşucu ve takip kamerası bulunur. `runner.gd` hareket ve geçit durumlarını, `mascot.gd` besin modelleri ile kol ve bacak hareketlerini yönetir.
-- `run/course.gd` içinde TRACKS her engelin mesafesini ve açık tarafını belirler. 0 zıplama engeli, −1 solda açıklık, 1 sağda açıklık, MOVING hareketli duvar, VALVE kapakçık demektir. `shuffled` damardan sonraki bütün engelleri her girişte karıştırır. ONCOMING kaç aralıkta karşıdan gelen olacağını belirler, hareketleri `run/hazard.gd` içindedir. FIRST_VESSEL ile başlayan parkurlar damar, FIRST_KIDNEY ile başlayanlar böbrek engellerini kullanır. Solunum sorusu parkur olmadığı için boşaltımda parkur numarası durak numarasından bir küçüktür (`course_index()`). `dashboard.gd` sıradaki engele göre yönlendirme gösterir.
+- `run/course.gd` içinde TRACKS her engelin mesafesini ve açık tarafını belirler. 0 zıplama engeli, −1 solda açıklık, 1 sağda açıklık, MOVING hareketli duvar, VALVE kapakçık demektir. `shuffled` damardan sonraki bütün engelleri her girişte karıştırır. ONCOMING kaç aralıkta karşıdan gelen olacağını belirler, hareketleri `run/hazard.gd` içindedir. FIRST_VESSEL ile başlayan parkurlar damar, FIRST_KIDNEY ile başlayanlar böbrek, FIRST_COORDINATION ile başlayanlar koordinasyon engellerini kullanır. `run/team.gd` koşucunun izini kaydeder ve arkadaşlarını bu izden yürütür. Solunum sorusu parkur olmadığı için ondan sonraki duraklarda parkur numarası durak numarasından bir küçüktür (`course_index()`). `dashboard.gd` sıradaki engele göre yönlendirme gösterir.
 - `run/science.gd` konu başına sekiz soru içerir. `run/guardian.gd` karakterleri oluşturur. `run/challenge.gd` cevapları işler. Koşu, BLOCKED durumundan ancak doğru cevap ve devam onayıyla çıkar.
 - Menü ve soru ekranları CanvasLayer → CenterContainer → PanelContainer → VBoxContainer yapısıyla başlar. game.gd etkileşimli alt düğümleri kurar.
 - HUD altındaki ColorRect ekranı bulanıklaştırır. Quiz içindeki NinePatchRect, ui.png üstündeki cam çerçeveyi kullanır. Alt üç düğme alternatif görsel olarak atlasta bulunur. Etkin düğmeler bio.tres içindeki Button, Gold, Coral ve Purple stillerini kullanır.
