@@ -13,7 +13,7 @@ const Q = [
  ["Kalın bağırsak","Kalan su ve minerallerin emildiği son bağırsak durağını işaretle.","Kalın bağırsak","Mide","Yemek borusu","Suyun çoğu ince bağırsakta emilir. Kalın bağırsak kalan suyun bir kısmını alır."],
  ["Kalp","Kalpten dokulara giden kan hangi damarla yola çıkar?","Atardamar","Toplardamar","Lenf damarı","Kalp kanı pompalar. Kılcallarda madde alışverişi olur, toplardamarlar kanı geri getirir."],
  ["Akciğer","Alveollerden kana geçen hangi gaz oksijenli solunumda kullanılır?","Oksijen","Karbondioksit","Azot","Hücreler oksijenle besinlerden ATP üretir. CO₂ kanla akciğerlere döner."],
- ["Böbrek","Sağlıklı bir nefronda süzüldükten sonra normalde tümü geri emilen madde nedir?","Glikoz","Üre","Kreatinin","Glikoz kana döner. Üre gibi atıkların önemli bir bölümü idrarla uzaklaşır."],
+ ["Böbrek","Damlayı koştur! Yararlı maddeleri kana döndür, atıklardan kaç.","koşu","","","Glikozun normalde tümü, suyun çoğu kana döner. Üre gibi atıkların önemli bir bölümü idrarla böbrek → üreter → mesane → üretra yolunu izler."],
  ["Bağışıklık","Kanda dolaşarak mikroplara karşı savunmaya katılan hücre hangisi?","Akyuvar","Alyuvar","Kas hücresi","Akyuvarlar savunmada görev alır. Alyuvarlar oksijen taşır."],
  ["Sinir sistemi","Koşarken solunumu düzenleyen beyin sapı hangi sisteme aittir?","Sinir sistemi","Sindirim","Boşaltım","Sinir sistemi kalp ve solunumu düzenler. Kan, sindirimden gelen glikozu ve O₂’yi hücreye taşır."]
 ]
@@ -204,7 +204,8 @@ func silhouette(box):
 
 func _process(dt):
 	if active:
-		reserve = maxf(0,reserve-dt)
+		if stage != 7: # Koşu tek sorudan uzundur, rezerv burada azalmaz.
+			reserve = maxf(0,reserve-dt)
 		stats.text = "ATP %d     Kalkan %d     Rezerv %d sn     Kombo ×%d" % [energy,shield,ceil(reserve),combo]
 
 func quiz():
@@ -252,6 +253,7 @@ asidi"][g],15)
 		beat.tween_property(pulse,"scale",Vector2.ONE*1.10,0.16)
 		beat.tween_property(pulse,"scale",Vector2.ONE,0.65)
 	var overlay = put(box.get_parent(),Control.new())
+	box.get_parent().move_child(overlay,0) # Çerçeve yazıların arkasında kalsın.
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var frame = NinePatchRect.new()
 	frame.texture = preload("res://ui.png")
@@ -260,7 +262,6 @@ asidi"][g],15)
 	frame.patch_margin_right = 120
 	frame.patch_margin_top = 110
 	frame.patch_margin_bottom = 110
-	frame.draw_center = false
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	overlay.add_child(frame)
 	frame.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -272,7 +273,7 @@ asidi"][g],15)
 	frame.offset_bottom = 20
 	frame.show_behind_parent = true
 	box.custom_minimum_size.x = 880
-	if stage >= 5:
+	if stage >= 5 and stage != 7:
 		label(box,["Glikoz ve amino asitler kana, uzun zincirli yağların çoğu önce lenfe geçer.","Alveol → kan → hücre → mitokondri   •   CO₂ ters yönde yol alır.","Nefron   •   Süzülme → geri emilim ve salgılama → idrar","Savunma hücreleri kan ve lenf yoluyla dolaşır.","Kaslar çalıştıkça oksijen ve enerji ihtiyacı artar."][stage-5],17)
 	label(box,q[1],23)
 	if stage == 2:
@@ -283,6 +284,21 @@ asidi"][g],15)
 		slider.tick_count = 15
 		slider.value_changed.connect(func(v): ph.text = "pH %d" % v)
 		button(box,"pH değerini dene",func(): answer(str(int(slider.value))))
+	elif stage == 7:
+		# Koşu alanına yer aç: envanteri gizle, kartı HUD'un altında ortala.
+		inv.hide()
+		box.get_parent().get_parent().offset_top = 150
+		var run = put(box,preload("res://nephron.gd").new())
+		# Amino asitler parçalanınca üre oluşur: protein kartı arttıkça üre artar.
+		run.waste_rate = clampf(count_groups[1]/15.0,0.1,0.8)
+		run.picked.connect(func(item):
+			feedback.text = item+" kana geri döndü!"
+			feedback.modulate = Color("68ffbd"))
+		run.hit.connect(func(item):
+			penalty()
+			feedback.text = item+" bir atıktır, idrarla uzaklaşmalı. Koşmaya devam!"
+			feedback.modulate = Color("ffd166"))
+		run.finished.connect(answer.bind(q[2]))
 	else:
 		if stage == 0:
 			var drop = label(box,"▼   EKMEK   •   Enzimi buraya bırak   ▼")
@@ -302,18 +318,21 @@ asidi"][g],15)
 	active = true
 	_process(0)
 
+func penalty():
+	mistakes += 1
+	combo = 0
+	energy = maxi(0,energy-1)
+	if shield > 0:
+		shield -= 1
+	elif reserve <= 0:
+		energy = maxi(0,energy-1)
+
 func answer(value):
 	if not active:
 		return
 	var q = Q[stage]
 	if value != q[2]:
-		mistakes += 1
-		combo = 0
-		energy = maxi(0,energy-1)
-		if shield > 0:
-			shield -= 1
-		elif reserve <= 0:
-			energy = maxi(0,energy-1)
+		penalty()
 		feedback.text = "İpucu mikroskobu  •  "+q[5]+" Tekrar dene."
 		feedback.modulate = Color("ffd166")
 		return

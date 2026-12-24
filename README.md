@@ -47,6 +47,14 @@ Serbest glikoz ve fruktoz doğrudan emilebilir. Glikoz, amino asit ve yağ asidi
 Yanlış cevap bir ATP götürür ve varsa bir kalkan tüketir. Kalkan ve süre birlikte tükenmişse
 bir ATP daha düşer. Sıfır ATP ilerlemeyi engellemez. Solunum geçidi 8 ATP verir.
 
+## Nefron koşusu (boşaltım geçidi)
+
+Damla üç şeritli nefron tüpünde koşar. Şeride dokunarak, ↑ ↓ veya W S ile şerit değiştir.
+12 yararlı madde (glikoz, amino asit, su) kana dönünce geçit açılır. Üre veya kreatinine çarpmak
+yanlış cevap sayılır ama koşuyu bitirmez. Seçilen protein kartı arttıkça üre sıklaşır, çünkü amino
+asitler parçalanınca üre oluşur. Yağ rezervi koşu sırasında azalmaz. Gerçekte ürenin bir kısmı da
+geri emilir. Oyun bunu sadeleştirir. Hedef, hız ve şeritler `nephron.gd` içindedir.
+
 ## Sahne akışı ve entegrasyon
 
 - Main (Node2D) → üç Parallax2D → Sprite2D. gut.png tam arka plan, iki ayrı hızda kayan yiyecekler orta ve ön katmanlardır.
