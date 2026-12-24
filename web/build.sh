@@ -6,7 +6,7 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 mkdir -p "$1"; out=$(cd "$1" && pwd)
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 (cd "$root" && git ls-files -co --exclude-standard | grep -v '^web/' | tar cf - -T -) | tar xf - -C "$tmp"
-cp "$root/web/export_presets.cfg" "$root/web/bridge.gd" "$root/web/semboller.ttf" "$tmp/"
+cp "$root/web/export_presets.cfg" "$root/web/bridge.gd" "$tmp/"
 printf '\n[autoload]\nBridge="*res://bridge.gd"\n' >> "$tmp/project.godot"
 godot --headless --path "$tmp" --import
 godot --headless --path "$tmp" --export-release Web "$tmp/oyun.html"

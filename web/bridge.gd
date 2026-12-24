@@ -4,8 +4,6 @@ var game
 var callbacks := []
 
 func _ready():
-	# Browsers offer no system fonts to Godot, so arrows need a small bundled one.
-	ThemeDB.fallback_font.fallbacks = [load("res://semboller.ttf")]
 	expose("oyunaGit",jump)
 	expose("oyunTusu",press)
 	expose("oyunMenu",home)

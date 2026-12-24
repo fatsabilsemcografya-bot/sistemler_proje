@@ -39,10 +39,13 @@ const TRACKS = [
 	[[14,VALVE],[28,0],[42,1],[56,VALVE],[70,MOVING],[84,0],[98,VALVE],[112,-1]],
 	[[14,-1],[28,MOVING],[42,0],[56,1],[70,MOVING],[84,0],[98,-1],[112,VALVE]]
 ]
+# Gaps after these obstacles hold oncoming hazards, listed per vessel course.
+const ONCOMING = [[1,3,5],[0,2,4,5],[0,2,3,5,6],[0,1,3,4,6]]
 const ENCOUNTERS = [1,1,1,2,2,2,0,0,0,0,0,0,0,0]
 var stops: Array[float] = []
 var moving_walls: Array[AnimatableBody3D] = []
 var clots: Array[PhysicsBody3D] = []
+var hazards: Array[Node3D] = []
 var valves: Array[Dictionary] = []
 # Difficulty restarts at a medium level when the runner enters the bloodstream.
 var level: int
@@ -104,6 +107,38 @@ func build(index: int):
 	pickup(point(0,0.89,4))
 	pickup(point(0,0.89,finish-6))
 	gate()
+	if stage >= FIRST_VESSEL and stage < FIRST_KIDNEY:
+		oncoming(track)
+
+func oncoming(track: Array):
+	for gap in ONCOMING[stage-FIRST_VESSEL]:
+		var first
+		# The last two courses send pairs. One of the three lanes stays free.
+		for i in (2 if stage>LUNG else 1):
+			var hazard := preload("res://run/hazard.gd").new()
+			add_child(hazard)
+			hazard.twin = first
+			hazard.build(self,track[gap+1][0]-2.0,track[gap][0]+4.0,(gap+i)%2==1)
+			hazards.append(hazard)
+			first = hazard
+
+func deadly(at: Vector3) -> bool:
+	for hazard in hazards:
+		if hazard.touches(at):
+			return true
+	if stage >= FIRST_VESSEL:
+		for germ in moving_walls:
+			if absf(germ.position.z-at.z)<0.93 and absf(germ.position.x-at.x)<2.2:
+				return true
+	return false
+
+func respawn_point(d: float) -> float:
+	# Just past the last obstacle that was fully cleared.
+	var safe := 0.0
+	for spec in TRACKS[stage]:
+		if spec[0] < d-1.2:
+			safe = spec[0]+1.9
+	return safe
 
 func plan_encounters(track: Array):
 	if ENCOUNTERS[stage] == 0:
