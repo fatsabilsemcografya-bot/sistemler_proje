@@ -332,7 +332,7 @@ func check_shots(run):
 	var before: int = game.zapped
 	key("run_fire",true)
 	await tick(3)
-	verify(run.shots.size()==1 and run.player.position.y<0.1,"Space should shoot, not jump")
+	verify(run.shots.size()==1+run.team.members.size() and run.player.position.y<0.1,"Space should shoot, not jump")
 	key("run_fire",false)
 	await tick(30)
 	verify(not h.active and game.zapped==before+1,"One shot must stop a walking microbe")
@@ -340,6 +340,12 @@ func check_shots(run):
 	await tick(5)
 	key("run_leap",false)
 	verify(run.player.position.y>0.3,"E should jump")
+	# Friends copy the jump shortly after, then land with the runner.
+	var peak := 0.0
+	for i in 20:
+		await tick(1)
+		peak = maxf(peak,run.team.members[0].position.y)
+	verify(peak>1.0,"Friends should jump along")
 	await tick(60)
 	# The large microbe also falls to one shot and stops blocking the road.
 	if not c.moving_walls.is_empty():

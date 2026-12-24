@@ -39,7 +39,6 @@ var safe_time := 0.0
 # Space shoots in the bloodstream, so jumping moves to E there.
 var jump_action := "run_jump"
 var fire_wait := 0.0
-var fire_click := false
 var shots: Array[Node3D] = []
 var mouse_run := false
 var team
@@ -91,8 +90,6 @@ func _unhandled_input(event: InputEvent):
 		return
 	if event.button_index == MOUSE_BUTTON_LEFT and not mouse_run:
 		mouse_run = true
-	elif event.button_index == MOUSE_BUTTON_RIGHT and course.stage >= course.FIRST_VESSEL:
-		fire_click = true
 	elif event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT] and not pointer_low():
 		jump_buffer = 0.18
 
@@ -121,15 +118,24 @@ func shoot(dt: float):
 	if course.stage < course.FIRST_VESSEL:
 		return
 	fire_wait = maxf(0,fire_wait-dt)
-	var wanted := fire_click or (Input.is_action_pressed("run_fire") and not jump_lock)
+	var wanted := Input.is_action_pressed("run_fire") and not jump_lock
 	if wanted and fire_wait == 0 and state == State.RUNNING:
 		fire_wait = 0.32
 		var shot := preload("res://run/shot.gd").new()
 		add_child(shot)
 		shot.build(course,distance+0.7,player.position.x-course.center(distance),player.position.y+1.0)
 		shots.append(shot)
+		if team != null:
+			# Friends shoot too. Their small antibodies do not reach as far.
+			for friend in team.members:
+				var small := preload("res://run/shot.gd").new()
+				add_child(small)
+				var from: float = -friend.position.z
+				small.build(course,from+0.3,friend.position.x-course.center(from),friend.position.y+0.45)
+				small.scale = Vector3.ONE*0.55
+				small.left = small.FRIEND_REACH
+				shots.append(small)
 		chirp(980,420,0.09)
-	fire_click = false
 	for shot in shots.duplicate():
 		var hit: Node3D = shot.fly(dt)
 		if shot.is_queued_for_deletion():
@@ -206,7 +212,7 @@ func _physics_process(dt: float):
 	mascot.animate(dt,player.velocity,player.is_on_floor())
 	update_view(dt)
 	if team != null:
-		team.follow(dt,distance,player.position.x-course.center(distance),player.velocity.z)
+		team.follow(dt,distance,Vector3(player.position.x-course.center(distance),player.position.y,0),player.velocity,player.is_on_floor())
 	update_pickups()
 	course.move_hazards(dt,distance)
 	shoot(dt)

@@ -6,7 +6,7 @@ Godot 4.7.2 ile proje yöneticisinden `project.godot` dosyasını içe aktar ve 
 
 **Hızlı başla** ile 15 besinden birini seç veya **Kendi takımımı kur** ile laboratuvarda bir takım oluştur.
 Özel takımla oynarken yalnızca eklediğin besinlerden birini kontrol edebilirsin.
-Ardından takımından **5 arkadaş seç**. Bütün parkurlarda zıplayarak arkandan gelirler. Dolaşım başlamadan önce seni hangi sırayla koruyacaklarını da sen belirlersin. Engellere takılmaz ve seni yavaşlatmaz.
+Ardından takımından **5 arkadaş seç**. Bütün parkurlarda arkandan gelir ve yaptıklarını taklit ederler: seninle koşar, döner, zıplar, durur ve kısa menzilli antikor atarlar. Dolaşım başlamadan önce seni hangi sırayla koruyacaklarını da sen belirlersin. Engellere takılmaz ve seni yavaşlatmaz.
 Koşucunun 3B modelini gördükten sonra **Ağız parkuruna başla** düğmesine bas.
 
 ![Ağız parkurundaki avokado, ATP küreleri ve engeller](docs/parkur.png)
@@ -42,7 +42,7 @@ Her altın küre bir ATP verir. Küre toplamak isteğe bağlıdır.
 
 ![Alyuvar, sağ kalpte bir mikroptan kaçıyor](docs/dolasim-mikrop.png)
 
-Sindirim bitince bir **alyuvar** olarak kan dolaşımında koşarsın. Burada **Boşluk** (veya sağ tık) antikor atar, zıplamak için fareyle tıkla ya da **E** tuşuna bas.
+Sindirim bitince bir **alyuvar** olarak kan dolaşımında koşarsın. Burada **Boşluk** antikor atar, zıplamak için sağ veya sol tıkla ya da **E** tuşuna bas.
 Her mikrop tek atışta yok olur. Kolesterol plağı ve kapalı kapakçık atışı durdurur.
 Gerçekte antikorları akyuvarlar üretir, alyuvarın atması oyuna özgüdür.
 
