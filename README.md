@@ -6,7 +6,7 @@ Godot 4.7.2 ile proje yöneticisinden `project.godot` dosyasını içe aktar ve 
 
 **Hızlı başla** ile hemen başla veya **Kendi takımımı kur** ile laboratuvarda 5 kişilik bir takım oluştur.
 Koşucunu iki durumda da 15 besin arasından ayrıca seçersin.
-**Kendi takımımı kur** ile oynarsan seçtiğin **5 arkadaş** bütün parkurlarda zıplayarak arkandan gelir. Dolaşım başlamadan önce seni hangi sırayla koruyacaklarını da sen belirlersin. Engellere takılmaz ve seni yavaşlatmazlar. Hızlı başlada tek koşarsın.
+**Kendi takımımı kur** ile oynarsan seçtiğin **5 arkadaş** bütün parkurlarda arkandan gelir ve yaptıklarını taklit eder: seninle koşar, döner, zıplar, durur ve kısa menzilli antikor atar. Dolaşım başlamadan önce seni hangi sırayla koruyacaklarını da sen belirlersin. Engellere takılmaz ve seni yavaşlatmazlar. Hızlı başlada tek koşarsın.
 Koşucunun 3B modelini gördükten sonra **Ağız parkuruna başla** düğmesine bas.
 
 ![Ağız parkurundaki avokado, ATP küreleri ve engeller](docs/parkur.png)
@@ -17,7 +17,7 @@ Koşucunun 3B modelini gördükten sonra **Ağız parkuruna başla** düğmesine
 | A / ← ve D / → | Sola veya sağa yönel, mavi duvarın açık tarafına geç |
 | Boşluk | Sindirimde zıpla, sonraki bölümlerde düşmana ateş et |
 | E | Zıpla |
-| Fare sağ tuşu | Sindirimden sonra ateş et |
+| Fare sağ tuşu | Zıpla |
 | 1 / 2 / 3 | Fen nöbetçisinin sorusuna cevap ver |
 | Fare tıklaması | İlk tıkla koşu başlar, sonraki her tıkta zıpla |
 | Fare imleci | Yön ver. İmleci en alta indirince dur |
@@ -44,7 +44,7 @@ Her altın küre bir ATP verir. Küre toplamak isteğe bağlıdır.
 
 ![Alyuvar, sağ kalpte bir mikroptan kaçıyor](docs/dolasim-mikrop.png)
 
-Sindirim bitince bir **alyuvar** olarak kan dolaşımında koşarsın. Burada **Boşluk** (veya sağ tık) antikor atar, zıplamak için fareyle tıkla ya da **E** tuşuna bas.
+Sindirim bitince bir **alyuvar** olarak kan dolaşımında koşarsın. Burada **Boşluk** antikor atar, zıplamak için sağ veya sol tıkla ya da **E** tuşuna bas.
 Her mikrop tek atışta yok olur. Kolesterol plağı ve kapalı kapakçık atışı durdurur.
 Gerçekte antikorları akyuvarlar üretir, alyuvarın atması oyuna özgüdür.
 
@@ -114,8 +114,11 @@ Uyarı miyelinli sinirde boğumdan boğuma atlar, bu yüzden sinyal miyelin kıl
 ![Takım avokadonun arkasında koşuyor](docs/takim.png)
 
 Takım yalnızca **Kendi takımımı kur** seçilince gelir. Seçtiğin 5 arkadaş bütün parkurlarda arkandan zıplar.
-Dolaşım, boşaltım ve koordinasyonda düşman sana değerse önce bir arkadaşın kendini feda eder, düşman da yok olur.
-Bu üç bölümde Boşluk veya sağ tık ateş eder, E veya sol tık zıplatır. Her düşman tek atışta yok olur.
+Dolaşım, boşaltım ve koordinasyonda düşman sana değerse önce bir arkadaşın kendini feda eder. Zaman yavaşlar, arkadaşın ağır çekimde üstünden aşıp önüne atlar ve düşmanla birlikte yok olur.
+
+![Elma ağır çekimde alyuvarın önüne atlıyor](docs/takim-feda.png)
+
+Bu üç bölümde Boşluk ateş eder, E veya fare tıklaması zıplatır. Her düşman tek atışta yok olur.
 
 ### Fen nöbetçileri
 

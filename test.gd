@@ -326,6 +326,32 @@ func crash(run):
 	h.sway = 0
 	h.place()
 	await tick(2)
+	if not run.rescue.is_empty():
+		await check_rescue(run)
+
+func check_rescue(run):
+	# The friend sails over the runner in slow motion and the microbe waits until then.
+	verify(Engine.time_scale<0.2 and run.course.hazards[0].active,"Rescue is not in slow motion")
+	var friend = run.rescue.friend
+	var peak := 0.0
+	var frames := 0
+	var ahead := false
+	while not run.rescue.is_empty() and frames<200:
+		if frames==20:
+			game.toggle_pause()
+			var time: float = run.rescue.time
+			for i in 4:
+				await process_frame
+			verify(run.rescue.time==time and Engine.time_scale==1.0,"Pause must hold the rescue")
+			game.toggle_pause()
+		await process_frame
+		frames += 1
+		peak = maxf(peak,friend.position.y)
+		ahead = friend.position.z<run.player.position.z
+		if frames>30 and not run.rescue.is_empty():
+			verify(run.course.hazards[0].position.z<run.player.position.z-1.0,"Microbe slipped past the runner")
+	verify(frames>45 and frames<90 and peak>2.0 and ahead,"Friend should take about a second to leap in front")
+	verify(Engine.time_scale==1.0 and Engine.physics_ticks_per_second==60,"Slow motion did not end")
 
 func check_lives(run):
 	if run.course.stage==6:
@@ -343,7 +369,8 @@ func check_lives(run):
 		verify(not left.active or left.distance>run.distance+12,"The microbe should be gone too")
 		# Leave exactly one, so the switch to losing lives is covered.
 		while run.team.members.size()>1:
-			game.squad.erase(run.team.sacrifice(Vector3.ZERO))
+			game.squad.pop_front()
+			run.team.volunteer().free()
 		await crash(run)
 		verify(game.lives==5 and run.team.members.is_empty() and game.squad.is_empty(),"The last friend must also protect")
 	for i in 5:
@@ -380,7 +407,7 @@ func check_shots(run):
 	var before: int = game.zapped
 	key("run_fire",true)
 	await tick(3)
-	verify(run.shots.size()==1 and run.player.position.y<0.1,"Space should shoot, not jump")
+	verify(run.shots.size()==1+run.team.members.size() and run.player.position.y<0.1,"Space should shoot, not jump")
 	key("run_fire",false)
 	await tick(30)
 	verify(not h.active and game.zapped==before+1,"One shot must stop a walking microbe")
@@ -388,6 +415,12 @@ func check_shots(run):
 	await tick(5)
 	key("run_leap",false)
 	verify(run.player.position.y>0.3,"E should jump")
+	# Friends copy the jump shortly after, then land with the runner.
+	var peak := 0.0
+	for i in 20:
+		await tick(1)
+		peak = maxf(peak,run.team.members[0].position.y)
+	verify(peak>1.0,"Friends should jump along")
 	await tick(60)
 	# The large microbe also falls to one shot and stops blocking the road.
 	if not c.moving_walls.is_empty():
@@ -578,7 +611,10 @@ func run():
 	verify(game.cleared_guards==0 and game.mistakes==0,"Stale challenges")
 	verify(game.runner.team==null and game.squad.is_empty(),"Quick start should run without a team")
 	game.toggle_pause()
+	game.runner.set_pace(0.1)
 	game.abandon()
+	await process_frame
+	verify(Engine.time_scale==1.0,"Slow motion outlived the run")
 	verify(game.runner==null and game.stage==0 and game.backdrop.visible,"Restart failed")
 	print("PASS" if failures==0 else "FAIL: %d" % failures)
 	quit(0 if failures==0 else 1)

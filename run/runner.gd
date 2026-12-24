@@ -40,10 +40,14 @@ var safe_time := 0.0
 # Space shoots from the bloodstream on, so jumping moves to E there.
 var jump_action := "run_jump"
 var fire_wait := 0.0
-var fire_click := false
 var shots: Array[Node3D] = []
 var mouse_run := false
 var team
+# The friend in the air: {friend, threat, from, time}. Empty when nobody is leaping.
+var rescue := {}
+const RESCUE_TIME := 1.0
+const RESCUE_SPEED := 0.1
+const FOV := 59.0
 # The camera steps back when a team follows, so everyone fits in the view.
 var camera_back := 5.36
 var camera_height := 3.62
@@ -92,8 +96,6 @@ func _unhandled_input(event: InputEvent):
 		return
 	if event.button_index == MOUSE_BUTTON_LEFT and not mouse_run:
 		mouse_run = true
-	elif event.button_index == MOUSE_BUTTON_RIGHT and course.stage >= course.FIRST_VESSEL:
-		fire_click = true
 	elif event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT] and not pointer_low():
 		jump_buffer = 0.18
 
@@ -122,15 +124,24 @@ func shoot(dt: float):
 	if course.stage < course.FIRST_VESSEL:
 		return
 	fire_wait = maxf(0,fire_wait-dt)
-	var wanted := fire_click or (Input.is_action_pressed("run_fire") and not jump_lock)
+	var wanted := Input.is_action_pressed("run_fire") and not jump_lock
 	if wanted and fire_wait == 0 and state == State.RUNNING:
 		fire_wait = 0.32
 		var shot := preload("res://run/shot.gd").new()
 		add_child(shot)
 		shot.build(course,distance+0.7,player.position.x-course.center(distance),player.position.y+1.0)
 		shots.append(shot)
+		if team != null:
+			# Friends shoot too. Their small antibodies do not reach as far.
+			for friend in team.members:
+				var small := preload("res://run/shot.gd").new()
+				add_child(small)
+				var from: float = -friend.position.z
+				small.build(course,from+0.3,friend.position.x-course.center(from),friend.position.y+0.45)
+				small.scale = Vector3.ONE*0.55
+				small.left = small.FRIEND_REACH
+				shots.append(small)
 		chirp(980,420,0.09)
-	fire_click = false
 	for shot in shots.duplicate():
 		var hit: Node3D = shot.fly(dt)
 		if shot.is_queued_for_deletion():
@@ -141,10 +152,63 @@ func shoot(dt: float):
 			chirp(260,760,0.18)
 			zapped.emit()
 
+func save_runner(threat: Node3D):
+	var food: int = team.foods.front()
+	var friend: Node3D = team.volunteer()
+	rescue = {friend=friend,threat=threat,from=friend.position,time=0.0}
+	safe_time = 0
+	set_pace(RESCUE_SPEED)
+	chirp(260,520,0.6)
+	friend_lost.emit(food)
+
+func set_pace(pace: float):
+	# More physics steps per second keep the slow motion smooth.
+	Engine.time_scale = pace
+	Engine.physics_ticks_per_second = roundi(60/pace)
+
+func _process(dt: float):
+	# The world almost stops while one friend sails over the runner in real time.
+	if rescue.is_empty():
+		return
+	if paused:
+		set_pace(1.0)
+		return
+	set_pace(RESCUE_SPEED)
+	rescue.time += dt/RESCUE_SPEED if rescue.time > 0 else 0.001
+	var t: float = minf(rescue.time/RESCUE_TIME,1.0)
+	var friend: Node3D = rescue.friend
+	# Land just in front of the runner, wherever the runner is by then.
+	var goal := Vector3(player.position.x,player.position.y+0.75,player.position.z-1.0)
+	friend.position = rescue.from.lerp(goal,smoothstep(0.0,1.0,t))+Vector3.UP*sin(PI*t)*2.0
+	friend.scale = Vector3.ONE*lerpf(team.SIZE,0.8,t)
+	friend.animate(dt,Vector3(0,0,-1),false)
+	friend.rotation.x = lerpf(-0.5,0.25,t)
+	camera.fov = lerpf(FOV,50.0,sin(PI*minf(t,0.5)))
+	if course.hazards.has(rescue.threat) and rescue.threat.active:
+		# Keep the microbe in front, so it cannot slip through the runner meanwhile.
+		var walker = rescue.threat
+		walker.distance = maxf(walker.distance,lerpf(walker.distance,distance+1.8,minf(t*4,1.0)))
+		walker.place()
+	if t < 1.0:
+		return
+	var threat = rescue.threat
+	rescue = {}
+	set_pace(1.0)
+	create_tween().tween_property(camera,"fov",FOV,0.35)
+	# A shot may have removed the microbe in the meantime.
+	if is_instance_valid(threat) and not threat.is_queued_for_deletion() and absf(threat.position.z-player.position.z) < 5.0:
+		course.destroy(threat)
+	sparkle(friend.position)
+	chirp(620,200,0.25)
+	team.farewell(friend)
+
+func _exit_tree():
+	set_pace(1.0)
+
 func check_danger(dt: float):
 	safe_time = maxf(0,safe_time-dt)
 	mascot.visible = safe_time==0 or fmod(safe_time,0.24)<0.15
-	if state != State.RUNNING:
+	if state != State.RUNNING or not rescue.is_empty():
 		return
 	if team != null and not team.members.is_empty():
 		# A friend steps in just before contact, so no life is lost.
@@ -152,13 +216,7 @@ func check_danger(dt: float):
 		if threat == null:
 			threat = course.attacker(player.position+Vector3(0,0,-0.9))
 		if threat != null:
-			var at := Vector3(player.position.x,1.0,minf(threat.position.z+0.4,player.position.z-0.5))
-			var food: int = team.sacrifice(at)
-			course.destroy(threat)
-			sparkle(at)
-			chirp(620,200,0.25)
-			safe_time = 0
-			friend_lost.emit(food)
+			save_runner(threat)
 		return
 	if safe_time > 0 or not course.deadly(player.position):
 		return
@@ -207,7 +265,7 @@ func _physics_process(dt: float):
 	mascot.animate(dt,player.velocity,player.is_on_floor())
 	update_view(dt)
 	if team != null:
-		team.follow(dt,distance,player.position.x-course.center(distance),player.velocity.z)
+		team.follow(dt,distance,Vector3(player.position.x-course.center(distance),player.position.y,0),player.velocity,player.is_on_floor())
 	update_pickups()
 	course.move_hazards(dt,distance)
 	shoot(dt)

@@ -2,6 +2,7 @@ extends Node3D
 ## A Y-shaped antibody. It follows the bend of the vessel and leans towards nearby microbes.
 const SPEED := 26.0
 const REACH := 32.0
+const FRIEND_REACH := 11.0
 var course
 var distance: float
 var lateral: float
