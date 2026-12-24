@@ -1,15 +1,17 @@
 extends CanvasLayer
-# Koşu motoru: üç şerit, zıplama, turbo ve organ sınırlarında bilgi kapıları.
+# Koşu motoru: 3 boyutlu tünelde üç şerit, zıplama, turbo ve organ sınırlarında bilgi kapıları.
+# Uzaklıklar mantıkta piksel gibi tutulur; tunnel.gd sahnesine U ile çevrilir.
 # Bölüm içerikleri runs.gd dosyasındadır; kind hangi bölümün oynanacağını seçer.
 
 const RUNS = preload("res://runs.gd")
-const TALL = ["kil","duman","dis","balon","villus","artik"] # Üstünden zıplanamaz, şerit değiştirmek gerekir
-const LANES = [402.0,502.0,604.0]
-const HERO_X = 250.0
+const TALL = ["kil","duman","dis","balon","villus","artik","kas","yag"] # Üstünden zıplanamaz, şerit değiştirmek gerekir
+const U = 0.036     # Mantık birimi başına sahne birimi
+const H = 0.0158    # Yükseklik ve boylar için
+const AHEAD = 1900.0 # Engellerin belirdiği uzaklık
 const SPEED = 420.0
-const ART = {"hava":8,"mukus":9,"kil":10,"duman":11,"dis":12,"tukuruk":13,"asit":14,"balon":15,"villus":16,"artik":17,"dalga":18,"parca":19}
+const ART = {"hava":8,"mukus":9,"kil":10,"duman":11,"dis":12,"tukuruk":13,"asit":14,"balon":15,"villus":16,"artik":17,"dalga":18,"parca":19,"hucre":20,"karbon":21,"yag":22,"kas":23,"pulcuk":24}
 const FLAT = ["mukus","tukuruk","asit"]
-const SIZE = {"hava":52.0,"parca":54.0,"dalga":190.0,"mukus":150.0,"tukuruk":150.0,"asit":150.0,"kil":170.0,"duman":160.0,"dis":150.0,"balon":160.0,"villus":160.0,"artik":150.0,"toz":112.0,"mikrop":118.0}
+const SIZE = {"hava":52.0,"parca":54.0,"dalga":190.0,"mukus":150.0,"tukuruk":150.0,"asit":150.0,"kil":170.0,"duman":160.0,"dis":150.0,"balon":160.0,"villus":160.0,"artik":150.0,"hucre":118.0,"karbon":66.0,"yag":150.0,"kas":160.0,"pulcuk":112.0,"toz":112.0,"mikrop":118.0}
 
 var game
 var kind = "solunum"
@@ -18,7 +20,7 @@ var STOPS: Array
 var surf = 0.0 # Kasılma dalgasının ücretsiz hızı
 var stop = 0
 var lane = 1
-var foot = LANES[1]
+var foot = 1.0 # Şeritler arasında kayan konum
 var air_time = -1.0 # Negatifse yerde
 var clock = 0.0     # Bu organda geçen süre
 var travelled = 0.0
@@ -27,6 +29,7 @@ var slow = 0.0
 var safe = 0.0
 var hits = 0
 var wrong = 0
+var wrong_here = 0 # Bu duraktaki yanlış kapı sayısı
 var sugar = 0
 var items = []
 var gate = null
@@ -37,39 +40,44 @@ var turbo_button: Button
 var press = null
 var held = false # Sol fare tuşu koşu alanında basılı tutuluyor
 
-var worlds = []
-var hero: Sprite2D
-var shadow: Polygon2D
-var field: Node2D
+var world
+var hero: Sprite3D
+var shadow: Sprite3D
+var smile = 1.6 # Karakter bu süre boyunca oyuncuya bakar
 var stats: Label
 var path: Array = []
 var banner: PanelContainer
 var question: Label
+var choices = [] # Kapı cevapları, soldan sağa şerit sırasıyla
 var toast: Label
 var toast_box: PanelContainer
 var toast_time = 0.0
 var menu: PanelContainer
-var ride: Sprite2D
+var ride: Sprite3D
+var pack: Sprite3D # Alyuvarın sırtında taşıdığı gaz
 
 func _ready():
 	info = RUNS.ALL[kind]
 	STOPS = info.stops
 	sugar = mini(game.count_groups[0],8)
-	for i in 2:
-		var w = TextureRect.new()
-		w.stretch_mode = TextureRect.STRETCH_TILE
-		w.size = Vector2(2560,720)
-		w.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(w)
-		worlds.append(w)
-	field = Node2D.new()
-	add_child(field)
-	shadow = blob(46)
-	hero = Sprite2D.new()
-	field.add_child(hero)
+	world = preload("res://tunnel.gd").new()
+	add_child(world)
+	world.setup(STOPS[0][1])
+	var view = TextureRect.new()
+	view.texture = world.get_texture()
+	view.set_anchors_preset(Control.PRESET_FULL_RECT)
+	view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(view)
+	shadow = shade(1.5)
+	hero = card(null,3.1)
+	hero.render_priority = 1
+	if info.has("load"):
+		pack = card(null,1.0)
+		pack.render_priority = 2
 	hud()
 	paint()
-	say("Fareyi oynat: şerit değiştir   •   Sağ tık: zıpla   •   Sol tuşu basılı tut: turbo\nKlavye: ▲ ▼, boşluk, Shift   •   Dokunmatik: kaydır ve dokun",5.0)
+	say("Fareyi sağa sola oynat: şerit değiştir   •   Sağ tık: zıpla   •   Sol tuşu basılı tut: turbo\nKlavye: ◀ ▶, boşluk, Shift   •   Dokunmatik: kaydır ve dokun",5.0)
 	place()
 
 func art(i):
@@ -78,15 +86,26 @@ func art(i):
 	a.region = Rect2(i%4*320,i/4*320,320,320)
 	return a
 
-func blob(r):
-	var p = Polygon2D.new()
-	var pts = PackedVector2Array()
-	for i in 24:
-		pts.append(Vector2(cos(i*TAU/24)*r,sin(i*TAU/24)*r*0.26))
-	p.polygon = pts
-	p.color = Color(0.25,0.02,0.1,0.3)
-	field.add_child(p)
-	return p
+# Her zaman kameraya bakan resim; wide sahnedeki genişliğidir
+func card(texture,wide):
+	var n = Sprite3D.new()
+	n.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	n.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	if texture:
+		n.texture = texture
+		n.pixel_size = wide/texture.get_width()
+	n.set_meta("wide",wide)
+	world.add_child(n)
+	return n
+
+func shade(wide):
+	var n = Sprite3D.new()
+	n.axis = Vector3.AXIS_Y
+	n.texture = world.spot(Color(0.3,0.0,0.1,0.6))
+	n.pixel_size = wide*1.5/128
+	n.render_priority = -1
+	world.add_child(n)
+	return n
 
 func box_at(rect):
 	var b = PanelContainer.new()
@@ -115,14 +134,20 @@ func hud():
 	for i in STOPS.size():
 		path.append(game.label(row,"",19))
 	stats = game.label(col,"",19)
-	banner = box_at(Rect2(240,128,800,0))
-	question = game.label(banner,"",25)
+	banner = box_at(Rect2(190,112,900,0))
+	var ask = game.put(banner,VBoxContainer.new())
+	question = game.label(ask,"",25)
+	var line = game.put(ask,HBoxContainer.new())
+	for i in 3:
+		var c = game.label(line,"",22)
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		choices.append(c)
 	banner.hide()
-	toast_box = box_at(Rect2(262,628,756,0))
+	toast_box = box_at(Rect2(262,112,756,0))
 	toast = game.label(toast_box,"",18)
 	toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	key_button("▲",Vector2(12,572),110,"Button",move.bind(-1))
-	key_button("▼",Vector2(12,644),110,"Button",move.bind(1))
+	key_button("◀",Vector2(12,644),92,"Button",move.bind(-1))
+	key_button("▶",Vector2(112,644),92,"Button",move.bind(1))
 	key_button("Zıpla",Vector2(1138,644),130,"Gold",jump)
 	turbo_button = key_button("Turbo",Vector2(1138,572),130,"Purple",func(): pass)
 	key_button("II",Vector2(1204,8),64,"Coral",pause.bind(true))
@@ -140,12 +165,7 @@ func pause(on):
 # Dünyayı ve organ yolunu çizer; henüz varılmayan organlar gizli kalır
 func paint():
 	var s = STOPS[mini(stop,STOPS.size()-1)]
-	var back = worlds.pop_front() # Yeni dünya eskisinin üstünde belirir
-	worlds.append(back)
-	back.texture = load("res://run_%s.webp" % s[1])
-	move_child(back,1)
-	back.modulate = Color(s[2],0)
-	back.create_tween().tween_property(back,"modulate:a",1.0,0.6)
+	world.enter(s[1])
 	for i in path.size():
 		var known = i <= stop
 		path[i].text = (STOPS[i][0] if known else "?") + ("" if i == path.size()-1 else "   →  ")
@@ -155,7 +175,7 @@ func say(text,time,color=Color.WHITE):
 	toast.text = text
 	toast.modulate = color
 	toast_time = time
-	toast_box.show()
+	toast_box.visible = gate == null # Soru açıkken aynı yeri paylaşırlar
 
 func move(d):
 	if not paused and ending < 0:
@@ -174,13 +194,13 @@ func height():
 func _unhandled_input(e):
 	if e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
-			KEY_UP, KEY_W: move(-1)
-			KEY_DOWN, KEY_S: move(1)
-			KEY_SPACE: jump()
+			KEY_LEFT, KEY_A: move(-1)
+			KEY_RIGHT, KEY_D: move(1)
+			KEY_SPACE, KEY_UP, KEY_W: jump()
 			KEY_ESCAPE, KEY_P: pause(not paused)
 	elif e is InputEventMouse and e.device != InputEvent.DEVICE_ID_EMULATION:
-		if e is InputEventMouseMotion: # Oksi farenin bulunduğu şeride geçer
-			move((0 if e.position.y < 432 else (1 if e.position.y < 531 else 2))-lane)
+		if e is InputEventMouseMotion: # Karakter farenin bulunduğu şeride geçer
+			move((0 if e.position.x < 520 else (1 if e.position.x < 760 else 2))-lane)
 		elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT:
 			jump()
 		elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
@@ -189,14 +209,28 @@ func _unhandled_input(e):
 		if e.pressed:
 			press = e.position
 		elif press != null:
-			var dy = e.position.y-press.y
+			var d = e.position-press
 			press = null
-			if absf(dy) > 40:
-				move(signi(int(dy)))
+			if absf(d.x) > 40 and absf(d.x) > absf(d.y):
+				move(signi(int(d.x)))
 			else:
 				jump()
 
+var frames = 0
+var spent = 0.0
+
 func _process(dt):
+	if not paused: # İki saniyede 30 karenin altında kalırsa görüntü hafifletilir
+		frames += 1
+		spent += dt
+		if dt > 0.5: # Sekme arka plandaydı
+			frames = 0
+			spent = 0.0
+		if spent > 2.0:
+			if frames < 60 and world.size.x > 640:
+				world.lighter()
+			frames = 0
+			spent = 0.0
 	step(minf(dt,0.05))
 
 func step(dt):
@@ -220,17 +254,17 @@ func step(dt):
 	if ending >= 0:
 		v = SPEED*0.5
 	travelled += v*dt
-	for w in worlds:
-		w.position.x = -fposmod(travelled,1280.0)
+	world.roll(v*dt*U,travelled*U)
+	smile = maxf(0,smile-dt)
 	if air_time >= 0:
 		air_time += dt
 		if air_time > 0.78:
 			air_time = -1.0
-	foot = move_toward(foot,LANES[lane],820*dt)
+	foot = move_toward(foot,lane,7.5*dt)
 	if ending >= 0:
 		board(dt)
 	else:
-		if clock < STOPS[stop][7]:
+		if clock < STOPS[stop][7]-1.5: # Yoldaki son engeller bu payda geçilir
 			spawn(v*dt)
 		elif gate == null and items.is_empty():
 			open_gate()
@@ -238,41 +272,62 @@ func step(dt):
 	if not over:
 		place()
 
+func side(l):
+	return (l-1)*world.LANE
+
 func place():
 	var h = height()
-	var step_frame = 2 if h > 0 else int(travelled/36)%8
-	if kind == "solunum":
-		hero.texture = art(step_frame)
-		hero.scale = Vector2.ONE*0.55
-	else:
-		hero.texture = game.runner_frame(game.runner,step_frame)
-		# Besin sindirildikçe küçülür
-		var size = 0.74-0.05*mini(stop,STOPS.size()-1) if info.shrink else 0.74
-		hero.scale = Vector2.ONE*(size if stop == 0 else lerpf(hero.scale.x,size,0.06))
-	var tall = hero.texture.get_height()*hero.scale.y*0.455
-	var bob = 0.0 if h > 0 else absf(sin(travelled/72.0*PI/2))*6
-	if ending < 1.0:
-		hero.position = Vector2(HERO_X,foot-tall-h-bob)
-	hero.z_index = roundi((foot-LANES[0])/50)+1
+	var f = 2 if h > 0 else int(travelled/40)%8
+	var front = smile > 0 or (ending >= 0 and ending < 1.6)
+	hero.texture = game.hero_frame(game.runner if info.shrink else (15 if kind == "dolasim" else 16),f,front)
+	# Besin sindirildikçe küçülür
+	var wide = 3.1-0.2*mini(stop,STOPS.size()-1) if info.shrink else 3.1
+	wide = lerpf(hero.get_meta("wide"),wide,0.06)
+	hero.set_meta("wide",wide)
+	hero.pixel_size = wide/hero.texture.get_width()
+	var up = wide*0.43+h*H+(0.0 if h > 0 else absf(sin(travelled/80.0*PI/2))*0.1)
+	if ending < 1.6:
+		hero.position = world.at(side(foot),up,0)
+	hero.rotation.z = (lane-foot)*-0.14
 	hero.modulate.a = 0.45 if safe > 0 and slow > 0 and int(clock*12)%2 else 1.0
-	shadow.position = Vector2(HERO_X,foot+2)
-	shadow.scale = Vector2.ONE*(1-h/320)
+	if pack: # Oksijeni azalan kan koyulaşır; kılcal damarın ortasında yük değişir
+		var gas = info.load[mini(stop,STOPS.size()-1)]
+		if gas == "hucre":
+			gas = "hava" if clock < STOPS[stop][7]*0.5 and wrong_here == 0 else "karbon"
+		pack.texture = art(ART[gas])
+		pack.pixel_size = (1.35+0.08*sin(travelled/60))/320
+		pack.position = hero.position+Vector3(0,0.75 if front else 0.25,-0.3 if front else 0.35)
+		var blood = Color.WHITE if gas == "hava" else Color(0.62,0.42,0.52)
+		hero.modulate = Color(hero.modulate.lerp(blood,0.05),hero.modulate.a)
+	shadow.position = world.at(side(foot),0.07,-0.1)
+	shadow.scale = Vector3.ONE*(1-h/320)
+	for item in items:
+		var far = item.x*U
+		item.node.position = world.at(side(item.lane),item.y,far)
+		item.node.modulate.a = clampf((AHEAD*U-far)/9.0,0,1)
+		if item.shade:
+			item.shade.position = world.at(side(item.lane),0.06,far)
+			item.shade.modulate.a = clampf((40-far)/20.0,0,1)
+	if gate:
+		for l in 3:
+			var g = gate.signs[l]
+			g.position = world.at(side(l),1.5,gate.x*U)
+			g.modulate = Color("ffe28a") if l == lane else Color(1,1,1,0.8)
+			choices[l].modulate = Color("ffe28a") if l == lane else Color("cfe3ee")
+	world.aim(side(foot))
 	stats.text = "%s %d     Enerji %d     Kalkan %d     Turbo %d sn     Kombo ×%d" % [info.loot_name,game.loot[kind],game.energy,game.shield,ceil(game.reserve),game.combo]
 
 func add(what,l,x,lift=0.0):
-	var n = Sprite2D.new()
 	var block = RUNS.HIT.has(what)
-	if ART.has(what):
-		n.texture = art(ART[what])
-	else: # Karakterler: engel ya da toplanan dost
-		n.texture = game.icon(15+game.HERO.find({"toz":"Toz Canavarı","mikrop":"Mikrop"}.get(what,what)))
-		n.flip_h = block
-	var size = SIZE.get(what,82.0)
-	n.scale = Vector2.ONE*size/n.texture.get_width()
-	n.position = Vector2(x,LANES[l]-lift-(12.0 if what in FLAT else (size*0.44 if block or what == "dalga" else 48.0)))
-	n.z_index = l*2 if block else l*2+1
-	field.add_child(n)
-	items.append({"kind":what,"lane":l,"node":n,"block":block,"lift":lift})
+	var texture = art(ART[what]) if ART.has(what) else game.icon(15+game.HERO.find({"toz":"Toz Canavarı","mikrop":"Mikrop"}.get(what,what)))
+	var size = SIZE.get(what,82.0)*H*1.05
+	var n = card(texture,size)
+	var y = lift*H+(0.16 if what in FLAT else (size*0.44 if block or what in ["dalga","hucre"] else 0.8))
+	items.append({"kind":what,"lane":l,"x":x,"y":y,"node":n,"block":block,"lift":lift,"shade":shade(size*0.8) if block and not what in FLAT else null})
+
+# Bu durakta yoldan toplanan
+func loot():
+	return info.load[mini(stop,STOPS.size()-1)] if info.has("load") else info.loot
 
 func spawn(dx):
 	next_row -= dx
@@ -285,73 +340,98 @@ func spawn(dx):
 	var blocked = 2 if stop > 0 and randf() < 0.4 else 1
 	for i in blocked:
 		var what = kinds.pick_random()
-		add(what,order[i],1380)
+		add(what,order[i],AHEAD)
 		if not what in TALL and randf() < 0.5: # Engelin üstünde zıplama yayı
 			for j in 3:
-				add(info.loot,order[i],1310+70*j,[70,110,70][j])
+				add("hava" if loot() == "hucre" else loot(),order[i],AHEAD-70+70*j,[70,110,70][j])
 	var gift = STOPS[stop][8]
 	if gift == "dalga" and randf() < 0.6:
-		add(gift,order[2],1400)
+		add(gift,order[2],AHEAD)
 	elif gift != "" and gift != "dalga" and sugar > 0 and randf() < 0.35:
 		sugar -= 1
-		add(gift,order[2],1400)
+		add(gift,order[2],AHEAD)
 	else:
-		for j in 4:
-			add(info.loot,order[2],1290+70*j)
+		var wide = loot() == "hucre"
+		for j in (2 if wide else 4):
+			add(loot(),order[2],AHEAD-90+(170 if wide else 70)*j)
 
 func open_gate():
 	var s = STOPS[stop]
 	var names = s[3].duplicate()
 	names.shuffle()
-	gate = {"names":names,"signs":[]}
+	gate = {"names":names,"signs":[],"x":SPEED*5.0}
 	question.text = s[4]
 	banner.show()
 	toast_box.hide()
-	for l in 3:
-		var p = PanelContainer.new()
-		p.theme = preload("res://bio.tres")
-		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		p.custom_minimum_size = Vector2(230,0)
-		game.label(p,names[l],24)
-		p.position = Vector2(HERO_X+SPEED*5.0,LANES[l]-66)
-		p.z_index = l*2
-		field.add_child(p)
-		gate.signs.append(p)
+	for l in 3: # Işıklı halkalar; cevaplar üstlerinde ve soru kutusunda şerit sırasıyla yazar
+		choices[l].text = ["◀  ","▲  ","▶  "][l]+names[l]
+		var g = card(ring(),2.3)
+		var t = Label3D.new()
+		t.text = names[l]
+		t.font_size = 72
+		t.outline_size = 26
+		t.outline_modulate = Color("0e2f4d")
+		t.pixel_size = 0.0042
+		t.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		t.autowrap_mode = TextServer.AUTOWRAP_WORD
+		t.width = 480
+		t.render_priority = 4
+		t.outline_render_priority = 3
+		g.add_child(t)
+		gate.signs.append(g)
+
+func ring():
+	var g = Gradient.new()
+	g.offsets = PackedFloat32Array([0.0,0.72,0.8,0.86,0.93,1.0])
+	g.colors = PackedColorArray([Color(0.1,0.5,0.6,0.25),Color(0.2,0.8,0.8,0.35),Color("5cf0d8"),Color.WHITE,Color("5cf0d8"),Color(0.3,1,0.9,0)])
+	var t = GradientTexture2D.new()
+	t.gradient = g
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5,0.5)
+	t.fill_to = Vector2(1,0.5)
+	t.width = 256
+	t.height = 256
+	return t
 
 func advance(dx):
 	for item in items.duplicate():
-		var n = item.node
-		n.position.x -= dx
-		var near = absf(n.position.x-HERO_X)
-		var same = absf(foot-LANES[item.lane]) < 52
+		item.x -= dx
+		var near = absf(item.x)
+		var same = absf(foot-item.lane) < 0.52
 		if item.block:
 			if near < 46 and same and safe <= 0 and (item.kind in TALL or height() < 42):
 				hit(item)
 		elif near < 52 and same and (absf(height()-item.lift) < 72 or item.kind == "dalga"):
 			collect(item)
-		if is_instance_valid(n) and n.position.x < -120:
+		if item in items and item.x < -190:
 			drop(item)
 	if gate:
-		for p in gate.signs:
-			p.position.x -= dx
-		if gate.signs[0].position.x <= HERO_X+30:
+		gate.x -= dx
+		if gate.x <= 20:
 			judge()
 
 func drop(item):
 	items.erase(item)
 	item.node.queue_free()
+	if item.shade:
+		item.shade.queue_free()
 
 func collect(item):
 	items.erase(item)
-	if item.kind == info.loot:
+	if item.kind in [info.loot,"hucre","karbon"]:
 		game.loot[kind] += 1
+		if item.kind == "hucre":
+			say("Hücreye oksijen verdin, karbondioksiti aldın!",1.6,Color("68ffbd"))
+	elif item.kind == "Akyuvar":
+		game.shield += 1
+		say("Akyuvar sana bir kalkan verdi!",1.6,Color("68ffbd"))
 	elif item.kind == "dalga":
 		surf = 1.1
-		say("Kasılma dalgası seni ileri itti!",1.4,Color("ffd166"))
+		say(info.wave,1.4,Color("ffd166"))
 	else:
 		game.energy += 1
 	var t = item.node.create_tween().set_parallel()
-	t.tween_property(item.node,"scale",item.node.scale*1.7,0.18)
+	t.tween_property(item.node,"scale",Vector3.ONE*1.7,0.18)
 	t.tween_property(item.node,"modulate:a",0.0,0.18)
 	t.chain().tween_callback(item.node.queue_free)
 
@@ -370,23 +450,31 @@ func judge():
 	var right = gate.names[lane] == s[3][0]
 	for l in 3:
 		var p = gate.signs[l]
-		p.modulate = Color("68ffbd") if right and l == lane else Color(1,1,1,0.6)
-		var t = p.create_tween()
-		t.tween_property(p,"modulate:a",0.0,0.5)
-		t.tween_callback(p.queue_free)
+		if l != lane:
+			p.queue_free()
+			continue
+		p.get_child(0).free()
+		p.modulate = Color("68ffbd") if right else Color("ff7a7a")
+		var t = p.create_tween().set_parallel()
+		t.tween_property(p,"scale",Vector3.ONE*1.5,0.3)
+		t.tween_property(p,"modulate:a",0.0,0.3)
+		t.chain().tween_callback(p.queue_free)
 	gate = null
 	banner.hide()
 	if not right: # Kısa bir tur daha koşup aynı soruya döner
 		wrong += 1
+		wrong_here += 1
 		game.combo = 0
-		clock = s[7]-2.5
+		clock = s[7]-4.0
 		next_row = 300
 		say("İpucu: "+s[5]+" Kapı birazdan tekrar geliyor.",6.0,Color("ffd166"))
 		return
 	game.combo += 1
 	game.best = maxi(game.best,game.combo)
 	say("Doğru! "+s[5],5.0,Color("68ffbd"))
+	smile = 0.9
 	stop += 1
+	wrong_here = 0
 	clock = 0.0
 	next_row = 500
 	if stop < STOPS.size():
@@ -395,39 +483,25 @@ func judge():
 		ending = 0.0
 		lane = 1
 		air_time = -1.0
-		if kind != "solunum":
-			say(info.end,9.0,Color("68ffbd"))
-			return
-		ride = Sprite2D.new()
-		ride.texture = game.icon(15+game.HERO.find("Alyuvar"))
-		ride.position = Vector2(1420,LANES[1]-70)
-		ride.scale = Vector2.ONE*0.5
-		ride.z_index = 2
-		field.add_child(ride)
+		say(info.end,9.0,Color("68ffbd"))
+		if kind == "solunum": # Oksi alyuvara binip kana karışır
+			ride = card(game.hero_frame(15,0,true),3.1)
+			ride.position = world.at(9,1.3,2)
 
-# Final: Oksi alyuvara binip kana karışır, besinler ise koşarak uzaklaşır
+# Final: karakter oyuncuya gülümser, sonra ışığa doğru koşar
 func board(dt):
 	ending += dt
-	if kind != "solunum":
-		if ending >= 1.0:
-			hero.position.x += 620*dt
-			shadow.hide()
-		if ending > 3.2:
-			finish()
-		return
-	if ending < 1.0:
-		ride.position.x = lerpf(1420,HERO_X+190,ease(ending,0.4))
-		return
-	var seat = ride.position+Vector2(0,-120)
-	if ending < 1.6:
-		var k = (ending-1.0)/0.6
-		hero.position = Vector2(HERO_X,LANES[1]-80).lerp(seat,k)-Vector2(0,sin(k*PI)*90)
-		say(info.end,9.0,Color("68ffbd"))
-	else:
-		ride.position.x += dt*(200+(ending-1.6)*500)
-		hero.position = seat
-	shadow.hide()
-	if ending > 3.8:
+	var go = maxf(0,ending-1.6)
+	var far = go*go*9
+	if ride:
+		ride.texture = game.hero_frame(15,int(travelled/40)%8,ending < 1.6)
+		ride.pixel_size = 3.1/ride.texture.get_width()
+		ride.position = world.at(lerpf(9,2.0,ease(minf(ending,1.0),0.4))*(1-minf(go*2,1)),1.35,far)
+	if go > 0:
+		var hop = sin(minf(go*2,1)*PI)*1.2
+		hero.position = world.at(side(foot),1.35+hop+(1.9*minf(go*2,1) if ride else 0.0),far-0.1)
+		shadow.hide()
+	if ending > 4.2:
 		finish()
 
 func finish():

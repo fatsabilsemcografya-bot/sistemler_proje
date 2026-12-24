@@ -37,9 +37,9 @@ var stats: Label
 var go: Button
 var tube: HBoxContainer
 var friend: Control
-var loot = {"sindirim":0,"solunum":0} # Koşularda toplananlar
+var loot = {"sindirim":0,"dolasim":0,"solunum":0} # Koşularda toplananlar
 var runner = 1 # Sindirim koşusunda oynanan besin (FOOD sırası)
-const RUN_AT = {0:"sindirim",6:"solunum"} # Bu geçitlerden önce koşu oynanır
+const RUN_AT = {0:"sindirim",5:"dolasim",6:"solunum"} # Bu geçitlerden önce koşu oynanır
 var layers = []
 
 func _ready():
@@ -165,7 +165,7 @@ func lab():
 	combo = 0
 	best = 0
 	mistakes = 0
-	loot = {"sindirim":0,"solunum":0}
+	loot = {"sindirim":0,"dolasim":0,"solunum":0}
 	var box = screen("Lab")
 	label(box,"Besin Seçim Laboratuvarı",32)
 	label(box,"Her gruptan en az bir seçim yap. Tekrar serbest. Öneri 5 + 5 + 5.")
@@ -260,10 +260,11 @@ func pick_runner(box):
 		b.tooltip_text = FOOD[i]
 		b.add_theme_constant_override("icon_max_width",50)
 
-func runner_frame(food,i):
+# Koşu karesi: 0-14 besinler, 15 Alyuvar, 16 Oksi. Arkadan görünüş back.webp dosyasındadır
+func hero_frame(who,i,front):
 	var a = AtlasTexture.new()
-	a.atlas = preload("res://runners.webp")
-	a.region = Rect2(i*256,food*256,256,256)
+	a.atlas = preload("res://front.webp") if front else preload("res://back.webp")
+	a.region = Rect2(i*224,who*224,224,224)
 	return a
 
 # Geçitten önceki koşu; bitince quiz() çağrılır
@@ -431,7 +432,7 @@ func report():
 	var box = screen("Report")
 	label(box,"Sistemler karnesi",36)
 	label(box,"10 / 10 geçit açıldı    •    %d tekrar    •    En iyi kombo ×%d" % [mistakes,best])
-	label(box,"Enerji %d   •   Kalan kalkan %d   •   Rezerv %d sn   •   Besin parçacığı %d   •   O₂ baloncuğu %d" % [energy,shield,ceil(reserve),loot.sindirim,loot.solunum])
+	label(box,"Enerji %d   •   Kalan kalkan %d   •   Rezerv %d sn   •   Besin parçacığı %d   •   Taşınan gaz %d   •   O₂ baloncuğu %d" % [energy,shield,ceil(reserve),loot.sindirim,loot.dolasim,loot.solunum])
 	for i in 3:
 		label(box,"%s   × %d" % [GROUPS[i],count_groups[i]])
 	label(box,"Yeni dostların")

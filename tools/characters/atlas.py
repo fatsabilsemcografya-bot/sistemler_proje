@@ -10,8 +10,8 @@ FOODS = "elma ekmek muz yulaf makarna yumurta yogurt mercimek balik badem zeytin
 HEROES = "amilaz pepsin lipaz su alyuvar oksi karbo mito glikoz ure akyuvar mikrop sinyal noron toz".split()
 
 RUN = [f"kos{i}" for i in range(8)] + ["hava", "mukus", "kil", "duman",
-    "dis", "tukuruk", "asit", "balon", "villus", "artik", "dalga", "parca"]
-WORLDS = "burun soluk akciger agiz yemek mide ince kalin".split()
+    "dis", "tukuruk", "asit", "balon", "villus", "artik", "dalga", "parca",
+    "hucre", "karbon", "yag", "kas", "pulcuk"]
 
 def load(name, size):
     return Image.open(HERE / "out" / f"{name}.png").convert("RGBA").resize((size, size), Image.LANCZOS)
@@ -33,17 +33,16 @@ for x, y, size, name in [
     team.alpha_composite(load(name, size), (x, y))
 team.save(ROOT / "team.png", optimize=True)
 
-sheet = Image.new("RGBA", (320 * 4, 320 * 5))
+sheet = Image.new("RGBA", (320 * 4, 320 * 7))
 for i, name in enumerate(RUN):
     sheet.paste(load(name, 304), (i % 4 * 320 + 8, i // 4 * 320 + 8))
 sheet.save(ROOT / "run.png", optimize=True)
-for name in WORLDS:
-    Image.open(HERE / "out" / f"{name}.png").convert("RGB").resize((1280, 720), Image.LANCZOS).save(ROOT / f"run_{name}.webp", quality=88)
 
-# 15 besinin 8 karelik koşusu; satır sırası FOODS. Balık sola bakar, aynalanır.
-sheet = Image.new("RGBA", (256 * 8, 256 * 15))
-for row, name in enumerate(FOODS):
-    for i in range(8):
-        im = load(f"k{i}-{name}", 256)
-        sheet.paste(im.transpose(Image.FLIP_LEFT_RIGHT) if name == "balik" else im, (i * 256, row * 256))
-sheet.save(ROOT / "runners.webp", quality=88)
+# 8 karelik koşular: ön (k) ve arka (b) görünüş. Satır sırası game.gd içindeki hero_frame ile aynıdır.
+for view, path in (("k", "front.webp"), ("b", "back.webp")):
+    sheet = Image.new("RGBA", (224 * 8, 224 * 17))
+    for row, name in enumerate(FOODS + ["alyuvar", "oksi"]):
+        for i in range(8):
+            im = load(f"{view}{i}-{name}", 224)
+            sheet.paste(im.transpose(Image.FLIP_LEFT_RIGHT) if name == "balik" else im, (i * 224, row * 224))
+    sheet.save(ROOT / path, quality=88)

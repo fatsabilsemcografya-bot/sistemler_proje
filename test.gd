@@ -28,8 +28,8 @@ func play_run(game,kind):
 				r.move(signi(target-r.lane))
 		else:
 			for item in r.items: # Üç şeritten biri her zaman açık olmalı
-				if item.block and item.lane == r.lane and item.node.position.x-r.HERO_X < 260 and item.node.position.x > r.HERO_X:
-					var free = [0,1,2].filter(func(l): return not r.items.any(func(o): return o.block and o.lane == l and absf(o.node.position.x-item.node.position.x) < 200))
+				if item.block and item.lane == r.lane and item.x < 260 and item.x > 0:
+					var free = [0,1,2].filter(func(l): return not r.items.any(func(o): return o.block and o.lane == l and absf(o.x-item.x) < 200))
 					assert(not free.is_empty())
 					r.move(signi(free[0]-r.lane))
 					break

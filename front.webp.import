@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cg2e4gnknbtk5"
-path="res://.godot/imported/run_yemek.webp-5bf0a17e6647942375d99b90e432f01d.ctex"
+uid="uid://dpx2nsou3b83k"
+path="res://.godot/imported/front.webp-d30eac29628f8f8456c4ea528e0b6f90.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://run_yemek.webp"
-dest_files=["res://.godot/imported/run_yemek.webp-5bf0a17e6647942375d99b90e432f01d.ctex"]
+source_file="res://front.webp"
+dest_files=["res://.godot/imported/front.webp-d30eac29628f8f8456c4ea528e0b6f90.ctex"]
 
 [params]
 
@@ -23,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""
