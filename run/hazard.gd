@@ -23,7 +23,7 @@ func build(track, first: float, end: float, virus: bool):
 	course = track
 	from = first
 	until = end
-	speed = 3.2+course.level*0.15
+	speed = 2.4+course.level*0.1
 	add_child(body)
 	if virus:
 		art.ball(body,Vector3.ZERO,Vector3.ONE*1.3,"7a2fc4")
