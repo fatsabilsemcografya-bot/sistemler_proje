@@ -29,6 +29,8 @@ func home(_args):
 func jump(args):
 	reset()
 	game.quick_start()
+	# The page can preview a built team without visiting the lab.
+	game.custom_team = args.size()>1 and bool(args[1])
 	game.pick_runner(11)
 	game.stage = int(args[0])
 	if not game.is_course(game.stage):
@@ -39,6 +41,10 @@ func jump(args):
 
 func press(args):
 	var action := "run_"+str(args[0])
+	game = get_tree().current_scene
+	# Space means fire from the bloodstream on, so the jump button uses the other action there.
+	if action == "run_jump" and game.stage >= game.FIRST_OTHER_SYSTEM:
+		action = "run_leap"
 	if not InputMap.has_action(action):
 		return
 	if args[1]:

@@ -45,8 +45,12 @@ const TRACKS = [
 	[[14,0],[28,MOVING],[42,1],[56,VALVE],[70,0],[84,MOVING],[98,-1],[112,0]],
 	[[14,0],[28,1],[42,0],[56,VALVE],[70,0],[84,MOVING],[98,0],[112,-1],[126,0]]
 ]
-# Number of gaps with oncoming hazards per course. The gaps are drawn at random.
-const ONCOMING = {FIRST_VESSEL:3,LUNG:4,8:5,TISSUE:5,IMMUNE:4}
+# Microbes on the road at the same time, per course.
+const SWARM = {FIRST_VESSEL:2,LUNG:2,8:3,TISSUE:3,IMMUNE:3}
+const HORIZON := 34.0
+var calm_until := 1.0
+var swarm_delay := 0.0
+var last_lane := 0
 const ENCOUNTERS = [1,1,1,2,2,2,0,0,0,0,0,0,0,0,0,0]
 var stops: Array[float] = []
 var moving_walls: Array[AnimatableBody3D] = []
@@ -115,7 +119,7 @@ func build(index: int):
 	pickup(point(0,0.89,4))
 	pickup(point(0,0.89,finish-6))
 	gate()
-	if ONCOMING.has(stage):
+	if SWARM.has(stage):
 		oncoming()
 
 func shuffled(plan: Array) -> Array:
@@ -136,31 +140,76 @@ func shuffled(plan: Array) -> Array:
 	return result
 
 func oncoming():
-	var gaps := range(track.size()-1)
-	gaps.shuffle()
-	for gap in gaps.slice(0,ONCOMING[stage]):
-		var first
-		# The last two courses send pairs. One of the three lanes stays free.
-		for i in (2 if stage>LUNG else 1):
-			var hazard := preload("res://run/hazard.gd").new()
-			add_child(hazard)
-			hazard.twin = first
-			if first != null:
-				first.twin = hazard
-				first.sway = 0
-			hazard.build(self,track[gap+1][0]-2.0,track[gap][0]+4.0,stage==IMMUNE or randf()<0.5)
-			hazards.append(hazard)
-			first = hazard
+	for i in SWARM[stage]:
+		var hazard := preload("res://run/hazard.gd").new()
+		add_child(hazard)
+		hazard.build(self,i%2==0)
+		hazards.append(hazard)
 
-func deadly(at: Vector3) -> bool:
+func calm(distance: float):
+	# Nothing attacks until the runner sets off again.
+	for hazard in hazards:
+		hazard.rest()
+	calm_until = distance+1.0
+	swarm_delay = 0.0
+
+func move_hazards(dt: float, runner: float):
+	for hazard in hazards:
+		hazard.advance(dt,runner)
+	swarm_delay -= dt
+	if runner < calm_until or swarm_delay > 0:
+		return
+	# Enter at the far end of the visible road, always on the ground.
+	var start := minf(runner+HORIZON,finish-5.0)
+	if start-runner < 15.0:
+		return
+	for hazard in hazards:
+		if hazard.active and absf(hazard.distance-start) < 5.0:
+			return
+	for hazard in hazards:
+		if not hazard.active:
+			last_lane = (last_lane+randi_range(1,2))%3
+			hazard.launch(start,last_lane)
+			swarm_delay = randf_range(1.2,2.8)
+			return
+
+func microbes() -> Array:
+	var found: Array = hazards.filter(func(h): return h.active)
+	if stage >= FIRST_VESSEL:
+		found.append_array(moving_walls)
+	return found
+
+func destroy(microbe: Node3D):
+	if microbe is AnimatableBody3D:
+		moving_walls.erase(microbe)
+		barriers.erase(microbe)
+		microbe.queue_free()
+	else:
+		microbe.rest()
+
+func stops_shot(x: float, d: float) -> bool:
+	# Plaque and closed valves are solid. Shots fly over low clots.
+	for spec in track:
+		if absf(spec[0]-d) < 0.5 and spec[1] in [-1,1]:
+			if x*spec[1] < 5.05+level*0.16-HALF_WIDTH:
+				return true
+	for v in valves:
+		if absf(v.d-d) < 0.5 and v.open < 0.35:
+			return true
+	return false
+
+func attacker(at: Vector3) -> Node3D:
 	for hazard in hazards:
 		if hazard.touches(at):
-			return true
+			return hazard
 	if stage >= FIRST_VESSEL:
 		for germ in moving_walls:
 			if absf(germ.position.z-at.z)<0.93 and absf(germ.position.x-at.x)<2.2:
-				return true
-	return false
+				return germ
+	return null
+
+func deadly(at: Vector3) -> bool:
+	return attacker(at) != null
 
 func respawn_point(d: float) -> float:
 	# Just past the last obstacle that was fully cleared.
@@ -198,6 +247,9 @@ func move_walls(time: float, distance: float):
 		if distance > v.d+0.95:
 			v.passed = true
 		var target := 0.0 if v.passed else smoothstep(-0.3,0.3,sin(time*2.3+v.d))
+		if not v.passed and hazards.any(func(h): return h.active and absf(h.distance-v.d)<2.4):
+			# A microbe pushes the leaflets apart.
+			target = 1.0
 		if absf(v.d-distance)<1.0 and not v.passed:
 			# Never close on a runner who is already between the leaflets.
 			target = maxf(target,v.open)

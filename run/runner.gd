@@ -7,6 +7,8 @@ signal collected
 signal polluted
 signal pause_requested
 signal hurt
+signal zapped
+signal friend_lost(food: int)
 signal fell
 
 enum State { RUNNING, BLOCKED, QUESTION, EXIT, FINISHED, HURT }
@@ -16,7 +18,7 @@ const GRAVITY := 22.0
 const BINDINGS = {
 	"run_up":[KEY_W,KEY_UP], "run_down":[KEY_S,KEY_DOWN],
 	"run_left":[KEY_A,KEY_LEFT], "run_right":[KEY_D,KEY_RIGHT],
-	"run_jump":[KEY_SPACE], "run_pause":[KEY_ESCAPE]
+	"run_jump":[KEY_SPACE], "run_leap":[KEY_E], "run_fire":[KEY_SPACE], "run_pause":[KEY_ESCAPE]
 }
 @onready var player: CharacterBody3D = $Player
 @onready var course = $Course
@@ -29,16 +31,22 @@ var collected_count := 0
 var oxygen := 0
 var next_stop := 0
 var guardian
-var team := preload("res://run/team.gd").new()
-# Camera height and distance. A team behind the runner needs a wider view.
-var view_offset := Vector2(3.62,5.36)
 var encounter_camera: Camera3D
 var clock := 0.0
 var jump_buffer := 0.0
 var grace := 0.0
 var jump_lock := true
 var safe_time := 0.0
+# Space shoots from the bloodstream on, so jumping moves to E there.
+var jump_action := "run_jump"
+var fire_wait := 0.0
+var fire_click := false
+var shots: Array[Node3D] = []
 var mouse_run := false
+var team
+# The camera steps back when a team follows, so everyone fits in the view.
+var camera_back := 5.36
+var camera_height := 3.62
 var pointer_inside := true
 var pointer := Vector2.ZERO
 var sound := AudioStreamPlayer.new()
@@ -54,17 +62,20 @@ func _ready():
 				InputMap.action_add_event(action,event)
 	add_child(sound)
 
-func start(stage: int, food: int, carried_oxygen := 0, friends := [], badges := []):
+func start(stage: int, food: int, carried_oxygen := 0, friends := []):
 	oxygen = carried_oxygen
 	course.build(stage)
+	if stage >= course.FIRST_VESSEL:
+		jump_action = "run_leap"
 	course.move_walls(0.0,0.0)
 	mascot.build(food)
-	mascot.oxygenate(oxygen>0)
-	add_child(team)
 	if not friends.is_empty():
-		view_offset = Vector2(4.75,7.3)
-	team.build(course,friends,food if stage>=course.FIRST_VESSEL else -1,badges)
-	team.oxygenate(oxygen>0)
+		team = preload("res://run/team.gd").new()
+		add_child(team)
+		team.build(course,friends)
+		camera_back = 7.3
+		camera_height = 4.45
+	mascot.oxygenate(oxygen>0)
 	update_view(1.0)
 
 func _input(event: InputEvent):
@@ -81,6 +92,8 @@ func _unhandled_input(event: InputEvent):
 		return
 	if event.button_index == MOUSE_BUTTON_LEFT and not mouse_run:
 		mouse_run = true
+	elif event.button_index == MOUSE_BUTTON_RIGHT and course.stage >= course.FIRST_VESSEL:
+		fire_click = true
 	elif event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT] and not pointer_low():
 		jump_buffer = 0.18
 
@@ -99,16 +112,55 @@ func mouse_axis() -> Vector2:
 		return Vector2.ZERO
 	# Run towards the point under the cursor, measured at the runner's depth.
 	var view := get_viewport().get_visible_rect().size
-	var depth := view_offset.y+0.14
+	var depth := camera_back+0.14
 	var x := (pointer.x/view.x*2-1)*depth*tan(deg_to_rad(camera.fov/2))*view.x/view.y
 	var target := camera.position+camera.basis*Vector3(x,0,-depth)
 	var gap := target.x-player.position.x
 	return Vector2(0.0 if absf(gap)<0.12 else clampf(gap*1.6,-1,1),-1)
 
+func shoot(dt: float):
+	if course.stage < course.FIRST_VESSEL:
+		return
+	fire_wait = maxf(0,fire_wait-dt)
+	var wanted := fire_click or (Input.is_action_pressed("run_fire") and not jump_lock)
+	if wanted and fire_wait == 0 and state == State.RUNNING:
+		fire_wait = 0.32
+		var shot := preload("res://run/shot.gd").new()
+		add_child(shot)
+		shot.build(course,distance+0.7,player.position.x-course.center(distance),player.position.y+1.0)
+		shots.append(shot)
+		chirp(980,420,0.09)
+	fire_click = false
+	for shot in shots.duplicate():
+		var hit: Node3D = shot.fly(dt)
+		if shot.is_queued_for_deletion():
+			shots.erase(shot)
+		if hit != null:
+			sparkle(hit.position)
+			course.destroy(hit)
+			chirp(260,760,0.18)
+			zapped.emit()
+
 func check_danger(dt: float):
 	safe_time = maxf(0,safe_time-dt)
 	mascot.visible = safe_time==0 or fmod(safe_time,0.24)<0.15
-	if state != State.RUNNING or safe_time > 0 or not course.deadly(player.position):
+	if state != State.RUNNING:
+		return
+	if team != null and not team.members.is_empty():
+		# A friend steps in just before contact, so no life is lost.
+		var threat: Node3D = course.attacker(player.position)
+		if threat == null:
+			threat = course.attacker(player.position+Vector3(0,0,-0.9))
+		if threat != null:
+			var at := Vector3(player.position.x,1.0,minf(threat.position.z+0.4,player.position.z-0.5))
+			var food: int = team.sacrifice(at)
+			course.destroy(threat)
+			sparkle(at)
+			chirp(620,200,0.25)
+			safe_time = 0
+			friend_lost.emit(food)
+		return
+	if safe_time > 0 or not course.deadly(player.position):
 		return
 	state = State.HURT
 	player.velocity = Vector3.ZERO
@@ -127,9 +179,7 @@ func respawn():
 	player.velocity = Vector3.ZERO
 	mascot.rotation = Vector3.ZERO
 	mascot.scale = Vector3.ONE
-	team.reset(distance)
-	for hazard in course.hazards:
-		hazard.restart()
+	course.calm(distance)
 	safe_time = 2.0
 	mouse_run = false
 	state = State.RUNNING
@@ -150,16 +200,17 @@ func _physics_process(dt: float):
 		mouse_run = false
 	elif mouse_run:
 		axis = mouse_axis()
-	if not Input.is_action_pressed("run_jump"):
+	if not Input.is_action_pressed("run_jump") and not Input.is_action_pressed("run_fire"):
 		jump_lock = false
 	course.move_walls(clock,distance)
 	move_player(axis, dt)
 	mascot.animate(dt,player.velocity,player.is_on_floor())
-	team.follow(dt,player.position,distance)
 	update_view(dt)
+	if team != null:
+		team.follow(dt,distance,player.position.x-course.center(distance),player.velocity.z)
 	update_pickups()
-	for hazard in course.hazards:
-		hazard.advance(dt,distance)
+	course.move_hazards(dt,distance)
+	shoot(dt)
 	check_danger(dt)
 	if state == State.HURT:
 		return
@@ -197,7 +248,8 @@ func summon(host: int):
 	entrance.tween_interval(0.45)
 	entrance.tween_property(encounter_camera,"transform",close_up,0.34)
 	entrance.tween_callback(player.hide)
-	entrance.tween_callback(team.hide)
+	if team != null:
+		entrance.tween_callback(team.hide)
 	entrance.tween_callback($Shadow.hide)
 	entrance.tween_callback(host_ready.emit)
 
@@ -210,7 +262,8 @@ func clear_encounter():
 	camera.make_current()
 	encounter_camera.queue_free()
 	player.show()
-	team.show()
+	if team != null:
+		team.show()
 	$Shadow.show()
 	sparkle(guardian.position+Vector3.UP*1.82)
 	var leave: Tween = guardian.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
@@ -222,7 +275,7 @@ func move_player(axis: Vector2, dt: float):
 	# Brief jump buffering and edge grace keep timing comfortable for beginners.
 	grace = 0.10 if player.is_on_floor() else maxf(0,grace-dt)
 	jump_buffer = maxf(0,jump_buffer-dt)
-	if Input.is_action_just_pressed("run_jump") and not jump_lock:
+	if (Input.is_action_just_pressed(jump_action) or (course.stage<course.FIRST_VESSEL and Input.is_action_just_pressed("run_leap"))) and not jump_lock:
 		jump_buffer = 0.14
 	if jump_buffer>0 and grace>0:
 		player.velocity.y = JUMP
@@ -250,9 +303,9 @@ func update_view(dt: float):
 	var side: float = player.position.x-course.center(distance)
 	var target_x: float = course.center(distance)+side*0.60
 	camera.position.x = lerpf(camera.position.x,target_x,1-exp(-8.0*dt))
-	camera.position.y = view_offset.x+player.position.y*0.20
-	camera.position.z = player.position.z+view_offset.y
-	camera.look_at(Vector3(course.center(distance+3.0)+side*0.52,1.33 if team.members.is_empty() else 0.75,-distance-3.0))
+	camera.position.y = camera_height+player.position.y*0.20
+	camera.position.z = player.position.z+camera_back
+	camera.look_at(Vector3(course.center(distance+3.0)+side*0.52,1.33,-distance-3.0))
 	$Shadow.position = Vector3(player.position.x,0.02,player.position.z)
 	$Shadow.scale = Vector3.ONE*(1.0-0.18*player.position.y)
 	for obstacle in course.barriers:
@@ -280,7 +333,6 @@ func update_pickups():
 			elif course.stage == course.LUNG:
 				oxygen += 1
 			mascot.oxygenate(oxygen>0)
-			team.oxygenate(oxygen>0)
 			token.hide()
 			sparkle(token.position)
 			collected_count += 1
@@ -291,6 +343,7 @@ func unlock():
 	if state != State.QUESTION:
 		return
 	course.unlock()
+	course.calm(course.finish)
 	state = State.EXIT
 	jump_buffer = 0
 	chirp(480,980,0.45)

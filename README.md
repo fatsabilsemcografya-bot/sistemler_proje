@@ -6,6 +6,7 @@ Godot 4.7.2 ile proje yöneticisinden `project.godot` dosyasını içe aktar ve 
 
 **Hızlı başla** ile 15 besinden birini seç veya **Kendi takımımı kur** ile laboratuvarda bir takım oluştur.
 Özel takımla oynarken yalnızca eklediğin besinlerden birini kontrol edebilirsin.
+**Kendi takımımı kur** ile oynarsan takımının geri kalanı bütün parkurlarda zıplayarak arkandan gelir. Engellere takılmaz ve seni yavaşlatmaz. Hızlı başlada tek koşarsın.
 Koşucunun 3B modelini gördükten sonra **Ağız parkuruna başla** düğmesine bas.
 
 ![Ağız parkurundaki avokado, ATP küreleri ve engeller](docs/parkur.png)
@@ -14,7 +15,9 @@ Koşucunun 3B modelini gördükten sonra **Ağız parkuruna başla** düğmesine
 |---|---|
 | W / ↑ ve S / ↓ | İleri koş ve geri dön |
 | A / ← ve D / → | Sola veya sağa yönel, mavi duvarın açık tarafına geç |
-| Boşluk | Turuncu engeli aşmak için koşarken zıpla |
+| Boşluk | Sindirimde zıpla, sonraki bölümlerde düşmana ateş et |
+| E | Zıpla |
+| Fare sağ tuşu | Sindirimden sonra ateş et |
 | 1 / 2 / 3 | Fen nöbetçisinin sorusuna cevap ver |
 | Fare tıklaması | İlk tıkla koşu başlar, sonraki her tıkta zıpla |
 | Fare imleci | Yön ver. İmleci en alta indirince dur |
@@ -41,7 +44,9 @@ Her altın küre bir ATP verir. Küre toplamak isteğe bağlıdır.
 
 ![Alyuvar, sağ kalpte bir mikroptan kaçıyor](docs/dolasim-mikrop.png)
 
-Sindirim bitince bir **alyuvar** olarak kan dolaşımında koşarsın. Kontroller aynıdır.
+Sindirim bitince bir **alyuvar** olarak kan dolaşımında koşarsın. Burada **Boşluk** (veya sağ tık) antikor atar, zıplamak için fareyle tıkla ya da **E** tuşuna bas.
+Her mikrop tek atışta yok olur. Kolesterol plağı ve kapalı kapakçık atışı durdurur.
+Gerçekte antikorları akyuvarlar üretir, alyuvarın atması oyuna özgüdür.
 
 **Sağ kalp → Akciğer kılcalları → Sol kalp ve aort → Vücut kılcalları**
 
@@ -49,15 +54,17 @@ Sindirim bitince bir **alyuvar** olarak kan dolaşımında koşarsın. Kontrolle
 |---|---|
 | Pıhtı | Yaklaşınca damar tabanından yükselir. Koşarken zıpla. |
 | Kolesterol plağı | Damarın bir yanını daraltır. Okların gösterdiği açık taraftan geç. |
-| Mikrop | Sağa sola kayar. Değersen bir can gider. Uzaklaşınca boş taraftan geç. |
-| Pıhtı topu ve virüs | Karşıdan üzerine gelir. Değersen bir can gider. Yana kaç. |
+| Mikrop | Sağa sola kayar. Değersen bir can gider. Ateş et veya uzaklaşınca boş taraftan geç. |
+| Yürüyen mikroplar | Yolun uzak ucundan üzerine gelir. Değersen bir can gider. Ateş et veya yana kaç. |
 | Kapakçık | Kalp atışıyla açılıp kapanır. Açılınca geç. Arkandan kapanır ve geri dönemezsin. |
 
 ![Kalp kapakçığı açılıyor](docs/dolasim-kapakcik.png)
 
+Takım kurduysan, mikrop sana çarpmak üzereyken takımından biri önüne atlar. Mikrop da o da yok olur, can gitmez.
+Kaybettiğin arkadaşlar sonraki parkurlarda geri gelmez. **Takım bitince veya hızlı başlada** her çarpma bir can götürür.
 Dolaşım turuna **5 canla** başlarsın. Can kaybedince son geçtiğin engelin arkasından devam eder, iki saniye korunursun.
 Engellerin sırası, mikropların hareketi ve karşıdan gelenlerin çıkış yeri her denemede değişir.
-Canların bitince aynı parkuru 5 canla yeniden deneyebilirsin. Sindirim parkurlarında can kaybı yoktur.
+Canların bitince aynı parkuru 5 canla ve parkura başladığın takımla yeniden deneyebilirsin. Sindirim parkurlarında can kaybı yoktur.
 
 Akciğer kılcallarında mavi **O₂ moleküllerini** topla. Alyuvar koyu kırmızıdan parlak kırmızıya döner.
 Vücut kılcallarında O₂ taşırken mor çekirdekli **hücrelere** dokun. Her teslimat bir O₂ harcar ve iki ATP kazandırır.
@@ -82,7 +89,7 @@ Solunum sorusundan sonra bir **su damlası** olursun, çünkü alyuvarlar sağl�
 |---|---|
 | Böbrek taşı | Koşarken zıpla. |
 | Tuz kristalleri | Okların gösterdiği açık taraftan geç. |
-| Mikrop | Değersen bir can gider. Uzaklaşınca boş taraftan geç. |
+| Mikrop | Değersen bir can gider. Ateş et veya uzaklaşınca boş taraftan geç. |
 | Süzme aralığı, kasılan duvar, büzgen kas | Açılınca geç. Arkandan kapanır. |
 
 ![Nefron kanalcığında geri emilim](docs/bosaltim-kanalcik.png)
@@ -106,9 +113,9 @@ Uyarı miyelinli sinirde boğumdan boğuma atlar, bu yüzden sinyal miyelin kıl
 
 ![Takım avokadonun arkasında koşuyor](docs/takim.png)
 
-Takımından altı besin koşucunun arkasından gelir, onun yolunu izler ve aynı yerde zıplar. Önce farklı besinler seçilir.
-Sindirimden sonra takım da koşucuyla birlikte dönüşür. Başlarının üstündeki resim hangi besin olduklarını gösterir.
-Arkadaşlar engellere çarpmaz ve can kaybettirmez.
+Takım yalnızca **Kendi takımımı kur** seçilince gelir. Koşucu dışındaki 14 besin bütün parkurlarda arkandan zıplar.
+Dolaşım, boşaltım ve koordinasyonda düşman sana değerse önce bir arkadaşın kendini feda eder, düşman da yok olur.
+Bu üç bölümde Boşluk veya sağ tık ateş eder, E veya sol tık zıplatır. Her düşman tek atışta yok olur.
 
 ### Fen nöbetçileri
 
@@ -179,8 +186,8 @@ bir ATP daha düşer. Sıfır ATP ilerlemeyi engellemez. Solunum geçidi 8 ATP v
 
 - Main (Node2D) → üç Parallax2D → Sprite2D. gut.png tam arka plan, iki ayrı hızda kayan yiyecekler orta ve ön katmanlardır.
 - Menu → isteğe bağlı Lab → Map (koşucu seçimi ve 3B önizleme) → altı kez Run + HUD + Quiz → sistem haritası → dört dolaşım parkuru → solunum sorusu → dört boşaltım parkuru → iki koordinasyon parkuru → Report.
-- `run/Run.tscn` içinde CharacterBody3D, kapsül çarpışması, 3B koşucu ve takip kamerası bulunur. `runner.gd` hareket ve geçit durumlarını, `mascot.gd` besin modelleri ile kol ve bacak hareketlerini yönetir.
-- `run/course.gd` içinde TRACKS her engelin mesafesini ve açık tarafını belirler. 0 zıplama engeli, −1 solda açıklık, 1 sağda açıklık, MOVING hareketli duvar, VALVE kapakçık demektir. `shuffled` damardan sonraki bütün engelleri her girişte karıştırır. ONCOMING kaç aralıkta karşıdan gelen olacağını belirler, hareketleri `run/hazard.gd` içindedir. FIRST_VESSEL ile başlayan parkurlar damar, FIRST_KIDNEY ile başlayanlar böbrek, FIRST_COORDINATION ile başlayanlar koordinasyon engellerini kullanır. `run/team.gd` koşucunun izini kaydeder ve arkadaşlarını bu izden yürütür. Solunum sorusu parkur olmadığı için ondan sonraki duraklarda parkur numarası durak numarasından bir küçüktür (`course_index()`). `dashboard.gd` sıradaki engele göre yönlendirme gösterir.
+- `run/Run.tscn` içinde CharacterBody3D, kapsül çarpışması, 3B koşucu ve takip kamerası bulunur. `runner.gd` hareket ve geçit durumlarını, `mascot.gd` besin modelleri ile kol ve bacak hareketlerini, `team.gd` arkadan gelen takımı, `shot.gd` atılan antikoru yönetir.
+- `run/course.gd` içinde TRACKS her engelin mesafesini ve açık tarafını belirler. 0 zıplama engeli, −1 solda açıklık, 1 sağda açıklık, MOVING hareketli duvar, VALVE kapakçık demektir. `shuffled` damardan sonraki bütün engelleri her girişte karıştırır. SWARM aynı anda kaç mikrop yürüyeceğini belirler, hareketleri `run/hazard.gd` içindedir. FIRST_VESSEL ile başlayan parkurlar damar, FIRST_KIDNEY ile başlayanlar böbrek, FIRST_COORDINATION ile başlayanlar koordinasyon engellerini kullanır. Solunum sorusu parkur olmadığı için ondan sonraki duraklarda parkur numarası durak numarasından bir küçüktür (`course_index()`). `dashboard.gd` sıradaki engele göre yönlendirme gösterir.
 - `run/science.gd` konu başına sekiz soru içerir. `run/guardian.gd` karakterleri oluşturur. `run/challenge.gd` cevapları işler. Koşu, BLOCKED durumundan ancak doğru cevap ve devam onayıyla çıkar.
 - Menü ve soru ekranları CanvasLayer → CenterContainer → PanelContainer → VBoxContainer yapısıyla başlar. game.gd etkileşimli alt düğümleri kurar.
 - HUD altındaki ColorRect ekranı bulanıklaştırır. Quiz içindeki NinePatchRect, ui.png üstündeki cam çerçeveyi kullanır. Alt üç düğme alternatif görsel olarak atlasta bulunur. Etkin düğmeler bio.tres içindeki Button, Gold, Coral ve Purple stillerini kullanır.
