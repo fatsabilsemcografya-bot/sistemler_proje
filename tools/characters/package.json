@@ -1,0 +1,12 @@
+{
+  "name": "karakter-atolyesi",
+  "private": true,
+  "scripts": {
+    "build": "esbuild main.js --bundle --outfile=bundle.js && node render.cjs && python3 atlas.py"
+  },
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "playwright": "*",
+    "three": "^0.188.0"
+  }
+}
